@@ -1453,6 +1453,10 @@
         ['seg' => 'admin/services',            'icon' => 'bi-grid-3x3-gap-fill',    'label' => 'Services'],
 
     ],
+    'Result Comparison' => [
+        ['seg' => 'admin/compare/lab',         'icon' => 'bi-clipboard2-pulse',     'label' => 'Lab Comparison'],
+        ['seg' => 'admin/compare/xray',        'icon' => 'bi-images',               'label' => 'X-ray Comparison'],
+    ],
     'Time Slot Settings' => [
         ['seg' => 'admin/availability',        'icon' => 'bi-calendar2-week',       'label' => 'Availability'],
     ],

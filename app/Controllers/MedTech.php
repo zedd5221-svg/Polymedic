@@ -11,15 +11,18 @@ use App\Models\ServiceModel;
 use App\Models\UserModel;
 use App\Controllers\Concerns\HandlesDepartmentReports;
 use App\Controllers\Concerns\HandlesPatientTransfers;
+use App\Controllers\Concerns\HandlesRequestServices;
 
 class MedTech extends BaseController
 {
     use HandlesDepartmentReports;
     use HandlesPatientTransfers;
+    use HandlesRequestServices;
 
     protected function transferType(): string { return DiagnosticRequestModel::TYPE_LAB; }
     protected function transferBase(): string { return 'medtech'; }
     protected function transferHome(): string { return 'medtech/requests'; }
+    protected function requestViewPath(int $id): string { return 'medtech/request/view/' . $id; }
 
     private function checkAuth()
     {
@@ -87,7 +90,7 @@ class MedTech extends BaseController
      */
     private function requestIsPaid(int $id, string $type = DiagnosticRequestModel::TYPE_LAB): bool
     {
-        return !empty((new PaymentModel())->getByRequest($id, $type));
+        return DiagnosticRequestModel::isPaid($id, $type);
     }
 
     // =============================================
@@ -416,7 +419,8 @@ class MedTech extends BaseController
                 ->whereIn('status', $departmentStatuses)
                 ->orderBy('request_date', 'DESC')
                 ->orderBy('created_at', 'DESC')
-                ->findAll()
+                ->findAll(),
+            true
         );
 
         // ?status= filters on the department view (pending = untouched)
@@ -459,7 +463,7 @@ class MedTech extends BaseController
             $savedResults
         );
 
-        [$data['request']]   = DiagnosticRequestModel::withDepartmentStatus([$request]);
+        [$data['request']]   = DiagnosticRequestModel::withDepartmentStatus([$request], true);
         // find(null) would return every appointment, so walk-ins get null.
         $data['appointment'] = !empty($request['appointment_id']) ? $appointmentModel->find($request['appointment_id']) : null;
         $data['results']     = $rows;
@@ -481,10 +485,20 @@ class MedTech extends BaseController
         // is not yet paid. This is the same invariant the controller
         // enforces, surfaced at the UI level so the tech never wastes
         // time typing results they cannot save.
-        $data['isPaid'] = $this->requestIsPaid((int) $id, DiagnosticRequestModel::TYPE_LAB);
+        $data['isPaid'] = !empty($request['is_paid']);
+
+        // Patient booked without choosing tests: the med tech adds them,
+        // which raises the invoice the front desk collects.
+        $data['billState']      = $request['bill_state'] ?? null;
+        $data['invoice']        = $request['invoice'] ?? null;
+        $data['serviceCatalog'] = $data['billState'] === DiagnosticRequestModel::STATE_NEEDS_SERVICES
+            ? $this->departmentCatalog() : [];
 
         // Set when another med tech has this request; saving is refused.
         $data['assignedTo'] = DiagnosticRequestModel::assignedToOther($request, PaymentModel::currentStaffId());
+
+        // Earlier lab results for this patient, for the Compare button.
+        $data['pastCount'] = count($labRequestModel->patientHistory($request, DiagnosticRequestModel::TYPE_LAB));
 
         return view('MedTech/view_request', $data);
     }

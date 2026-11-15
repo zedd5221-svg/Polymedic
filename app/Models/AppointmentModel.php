@@ -21,6 +21,7 @@ class AppointmentModel extends Model
         'lab_services',
         'xray_services',
         'other_requests',
+        'visit_reason',
         'status',
         'is_override',
         'patient_account_id',

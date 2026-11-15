@@ -821,6 +821,8 @@ class Admin extends BaseController
             $data['appointments'] = $model->orderBy('appointment_date', 'DESC')
                                           ->orderBy('appointment_time', 'ASC')
                                           ->findAll();
+            // Time-slot filter options follow the clinic hours set in Availability.
+            $data['slotTimes'] = (new AvailabilityModel())->generateSlotTimes();
 
             return view('Admin/appointments', $data);
         } catch (\Throwable $e) {
@@ -855,6 +857,7 @@ class Admin extends BaseController
         ];
 
         $data['viewMode'] = 'appointment';
+        $data['missingRequests'] = $this->appointmentMissingRequests($data['appointment']);
 
         return view('Admin/appointment_view', $data);
     }
@@ -883,7 +886,7 @@ class Admin extends BaseController
 
         $model->update($id, [
             'status'       => 'approved',
-            'arrival_time' => date('Y-m-d H:i:s')
+            'arrival_time' => $appointment['arrival_time'] ?: date('Y-m-d H:i:s'),
         ]);
 
         $patient = (new PatientModel())->findOrCreateFromAppointment($appointment);

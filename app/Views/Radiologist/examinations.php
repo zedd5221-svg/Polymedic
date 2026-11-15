@@ -13,6 +13,8 @@ $counts       = is_array($counts ?? null) ? $counts : [];
 
 $statusMeta = [
     'pending'     => ['label' => 'Pending',    'tone' => 'pending'],
+    'needs_services' => ['label' => 'Choose exam', 'tone' => 'pending'],
+    'unpaid'      => ['label' => 'Unpaid',     'tone' => 'unpaid'],
     'in_progress' => ['label' => 'In reading', 'tone' => 'progress'],
     'processing'  => ['label' => 'In reading', 'tone' => 'progress'],
     'completed'   => ['label' => 'Completed',  'tone' => 'completed'],
@@ -73,6 +75,10 @@ $initialsOf = static function ($name) {
                        autocomplete="off">
                 <kbd class="dx-kbd" aria-hidden="true">/</kbd>
             </div>
+            <?= view('partials/month_filter', [
+                'id'    => 'monthExams',
+                'dates' => array_map(static fn ($e) => $e['exam_date'] ?? $e['request_date'] ?? null, $examinations),
+            ]) ?>
         </div>
 
         <div class="dx-grid-wrap" id="dxTableWrap"<?= empty($examinations) ? ' hidden' : '' ?>>
@@ -92,8 +98,7 @@ $initialsOf = static function ($name) {
                     $createdTs   = !empty($exam['created_at']) ? strtotime($exam['created_at']) : false;
 
                     $hasImage = !empty($exam['image_path']);
-                    $hasDraft = trim((string) ($exam['findings'] ?? '')) !== ''
-                             || trim((string) ($exam['interpretation'] ?? '')) !== '';
+                    $hasDraft = trim((string) ($exam['interpretation'] ?? '')) !== '';
 
 
                     $modality = 'xray';
@@ -123,7 +128,8 @@ $initialsOf = static function ($name) {
                     ]));
                 ?>
                     <article class="dx-card dx-card--<?= esc($statusKey, 'attr') ?><?= $isStat ? ' is-stat' : '' ?>"
-                             data-status="<?= esc($statusKey, 'attr') ?>"
+                             data-status="<?= esc(in_array($statusKey, ['needs_services', 'unpaid'], true) ? 'pending' : $statusKey, 'attr') ?>"
+                             data-month="<?= $dateTs ? date('Y-m', $dateTs) : '' ?>"
                              data-search="<?= esc($searchIndex, 'attr') ?>">
 
                         <?php
@@ -850,6 +856,7 @@ $initialsOf = static function ($name) {
 .dx-status--completed { --tone-bg: #ECFDF3; --tone-fg: #067647; --tone-dot: #17B26A; }
 .dx-status--released  { --tone-bg: #E6F6F4; --tone-fg: #0E6E64; --tone-dot: #0E8A7E; }
 .dx-status--cancelled { --tone-bg: var(--pm-subtle); --tone-fg: #475467; --tone-dot: #98A2B3; }
+.dx-status--unpaid    { --tone-bg: #FEF3F2; --tone-fg: #B42318; --tone-dot: #F04438; }
 
 /* ---- row menu ---- */
 
@@ -965,6 +972,7 @@ $initialsOf = static function ($name) {
     var tabs     = Array.prototype.slice.call(document.querySelectorAll('.dx-tab'));
 
     var activeStatus = 'all';
+    var monthSel     = document.getElementById('monthExams');
 
     var cards = grid ? Array.prototype.slice.call(grid.querySelectorAll('.dx-card')) : [];
     var matches = cards.slice();
@@ -994,11 +1002,37 @@ $initialsOf = static function ($name) {
                 (activeStatus === 'in_progress' && status === 'processing') ||
                 (activeStatus === 'processing'   && status === 'in_progress');
 
-            return matchesSearch && matchesStatus;
+            return matchesSearch && matchesStatus && inMonth(card);
         });
 
+        updateTabCounts();
         if (!keepPage) { page = 1; }
         render();
+    }
+
+    function inMonth(card) {
+        var month = monthSel ? monthSel.value : '';
+        return month === '' || card.dataset.month === month;
+    }
+
+    /* Tab counts follow the chosen month; "All months" shows the server's counts. */
+    tabs.forEach(function (t) {
+        var c = t.querySelector('.dx-tab-count');
+        if (c) { c.dataset.all = c.textContent; }
+    });
+    function updateTabCounts() {
+        var month = monthSel ? monthSel.value : '';
+        tabs.forEach(function (t) {
+            var c = t.querySelector('.dx-tab-count');
+            if (!c) { return; }
+            if (month === '') { c.textContent = c.dataset.all; return; }
+            var key = t.dataset.status || 'all';
+            c.textContent = cards.filter(function (card) {
+                var s = card.dataset.status || '';
+                return inMonth(card) && (key === 'all' || s === key ||
+                    (key === 'in_progress' && s === 'processing'));
+            }).length;
+        });
     }
 
     function render() {
@@ -1085,6 +1119,9 @@ $initialsOf = static function ($name) {
         search.addEventListener('input', function () { applyFilters(); });
         search.addEventListener('search', function () { applyFilters(); });
     }
+    if (monthSel) {
+        monthSel.addEventListener('change', function () { applyFilters(); });
+    }
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) { return; }
@@ -1111,6 +1148,7 @@ $initialsOf = static function ($name) {
     if (clearBtn) {
         clearBtn.addEventListener('click', function () {
             if (search) { search.value = ''; }
+            if (monthSel) { monthSel.value = ''; }
             activeStatus = 'all';
 
             tabs.forEach(function (t) {

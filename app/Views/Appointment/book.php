@@ -15,6 +15,52 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 .bk-input--locked { background: var(--bk-page); color: var(--bk-muted); cursor: not-allowed; }
 .bk-limit { margin-bottom: 1.5rem; }
 .bk-limit ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+
+/* "I'm not sure what test I need" */
+.bk-unsure { margin-bottom: 1rem; border: 1px solid var(--bk-line-strong); border-radius: 12px; background: var(--bk-white); transition: border-color .15s ease, background-color .15s ease; }
+.bk-unsure.is-on { border-color: #cddcf7; background: #f1f6ff; }
+.bk-unsure-opt { position: relative; display: flex; align-items: flex-start; gap: .75rem; margin: 0; padding: .875rem 1rem; cursor: pointer; border-radius: 12px; }
+.bk-unsure-opt:hover { background: var(--bk-page); }
+.bk-unsure.is-on .bk-unsure-opt:hover { background: transparent; }
+.bk-unsure-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bk-unsure-opt .bk-svc-box { flex-shrink: 0; margin-top: 1px; }
+.bk-unsure-opt input:focus-visible ~ .bk-svc-box { outline: 3px solid var(--bk-teal); outline-offset: 2px; }
+.bk-unsure.is-on .bk-svc-box { background: var(--bk-blue); border-color: var(--bk-blue); }
+.bk-unsure.is-on .bk-svc-box svg { opacity: 1; transform: none; }
+.bk-unsure-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.bk-unsure-text strong { font-size: .9375rem; color: var(--bk-ink); line-height: 1.35; }
+.bk-unsure-text small { font-size: .875rem; color: var(--bk-muted); line-height: 1.45; }
+.bk-unsure-more { padding: 0 1rem 1rem; }
+.bk-dept { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
+.bk-dept-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.bk-dept-opt {
+    position: relative; display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .75rem .85rem;
+    border: 1px solid var(--bk-line-strong); border-radius: 10px; background: var(--bk-white); cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.bk-dept-opt:hover { border-color: var(--bk-blue); }
+.bk-dept-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bk-dept-opt.is-on { border-color: var(--bk-blue); box-shadow: inset 0 0 0 1px var(--bk-blue); }
+.bk-dept-opt:focus-within { outline: 3px solid var(--bk-teal); outline-offset: 2px; }
+.bk-dept-head { display: flex; align-items: center; gap: .45rem; color: var(--bk-ink); }
+.bk-dept-head strong { font-size: .9375rem; }
+.bk-dept-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--bk-blue-soft); color: var(--bk-blue); }
+.bk-dept-ic svg { width: 16px; height: 16px; }
+.bk-dept-opt.is-on .bk-dept-ic { background: var(--bk-blue); color: #fff; }
+.bk-dept-opt small { font-size: .8125rem; line-height: 1.45; color: var(--bk-muted); }
+.bk-dept.is-invalid .bk-dept-opt { border-color: var(--bk-red); }
+@media (max-width: 640px) { .bk-dept-opts { grid-template-columns: 1fr; } }
+.bk-unsure-more .bk-textarea { background: var(--bk-white); }
+.bk-sum-list li.is-unsure { display: block; color: var(--bk-muted); overflow-wrap: anywhere; }
+
+/* Fully booked day: red, but solid (closed days are struck through) */
+.bk .bk-day.is-full,
+.bk .bk-day.is-full:disabled { background: var(--bk-red-line); color: var(--bk-red); font-weight: 700; opacity: 1; text-decoration: none; }
+.bk .bk-day.is-full::after { background: var(--bk-red); }
+.bk .bk-day.is-full.is-picked { box-shadow: inset 0 0 0 2px var(--bk-red); }
+.lg-full b { background: var(--bk-red-line); border-color: var(--bk-red); }
+
+.bk-review dd .bk-rv-reason { display: block; margin-top: .35rem; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .bk-account-who { display: none; } }
 @media (max-width: 479.98px) {
     .bk-top .bk-brand small { display: none; }
@@ -49,7 +95,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     ];
     $oldCountry = old('phone_country') ?: 'PH';
 
-    $consultationFee = 500.00;
+    $consultationFee = config('Clinic')->consultationFee;
 
     // Scheduling rules come from clinic_settings.
     $horizonDays = (int) ($scheduling['horizon'] ?? 90);
@@ -78,6 +124,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         'closedDays' => array_map('intval', (array) ($scheduling['closed_days'] ?? [])),
         'holidays'   => array_values((array) ($scheduling['holidays'] ?? [])),
         'slotsUrl'   => site_url('appointment/slots'),
+        'fullDaysUrl' => site_url('appointment/full-days'),
         'fee'        => $consultationFee,
         'oldDate'    => (string) (old('appointment_date') ?? ''),
         'oldTime'    => (string) (old('appointment_time') ?? ''),
@@ -237,9 +284,54 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
                     <div class="bk-note is-tip">
                         <?= $icon['info'] ?>
-                        <span><strong>Not sure which test you need?</strong> Follow your doctor's request. Tap <span class="bk-i-inline" aria-hidden="true">i</span> beside a test to read what it is, and do a little research first before choosing. Still unsure? Call us at <a class="bk-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
+                        <span><strong>Not sure which test you need?</strong> Follow your doctor's request. Tap <span class="bk-i-inline" aria-hidden="true">i</span> beside a test to read what it is. Still unsure? Choose <strong>I'm not sure</strong> below, or call us at <a class="bk-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
                     </div>
 
+                    <?php $oldUnsure = old('unsure') === '1'; ?>
+                    <div class="bk-unsure<?= $oldUnsure ? ' is-on' : '' ?>" id="bkUnsure">
+                        <label class="bk-unsure-opt" for="unsure">
+                            <input type="checkbox" name="unsure" id="unsure" value="1" aria-controls="bkUnsureMore bkTestPicker" <?= $oldUnsure ? 'checked' : '' ?>>
+                            <span class="bk-svc-box"><?= $icon['check'] ?></span>
+                            <span class="bk-unsure-text">
+                                <strong>I'm not sure what test I need</strong>
+                                <small>Book a visit without choosing. Our staff will check your concern and recommend the right tests at the clinic.</small>
+                            </span>
+                        </label>
+                        <div class="bk-unsure-more" id="bkUnsureMore" <?= $oldUnsure ? '' : 'hidden' ?>>
+                            <?php
+                                $oldDept = (string) (old('unsure_dept') ?? '');
+                                $deptOptions = [
+                                    'laboratory' => ['Laboratory', $icon['flask'], 'Tests on a sample from your body, like blood, urine or stool. For example: blood count (CBC), blood sugar, cholesterol, urinalysis.'],
+                                    'xray'       => ['X-ray', $icon['scan'], 'A picture of the inside of your body, like your chest, bones or joints. For example: chest X-ray for a cough, or a hand X-ray after a fall.'],
+                                    'both'       => ['Both', $icon['check'], 'You may need lab tests and an X-ray. We\'ll send you to each department in turn.'],
+                                ];
+                            ?>
+                            <fieldset class="bk-dept" id="unsure_dept_group" aria-describedby="unsure_dept_error">
+                                <legend class="bk-label">Which department do you need?</legend>
+                                <div class="bk-dept-opts">
+                                    <?php foreach ($deptOptions as $value => [$label, $ic, $def]): ?>
+                                        <label class="bk-dept-opt<?= $oldDept === $value ? ' is-on' : '' ?>">
+                                            <input type="radio" name="unsure_dept" value="<?= $value ?>" <?= $oldDept === $value ? 'checked' : '' ?>>
+                                            <span class="bk-dept-head"><span class="bk-dept-ic"><?= $ic ?></span><strong><?= $label ?></strong></span>
+                                            <small><?= esc($def) ?></small>
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                                <p class="bk-error" id="unsure_dept_error" role="alert"></p>
+                            </fieldset>
+
+                            <label class="bk-label" for="visit_reason">What's the reason for your visit? <span class="opt">Optional</span></label>
+                            <textarea class="bk-textarea" name="visit_reason" id="visit_reason" rows="3" maxlength="500"
+                                      placeholder="e.g. I've had a fever for 3 days, or my doctor said I need a blood test but didn't say which."
+                                      aria-describedby="reasonHint reasonCount"><?= esc(old('visit_reason') ?? '') ?></textarea>
+                            <div class="bk-hint-row">
+                                <p class="bk-hint" id="reasonHint">Symptoms or what your doctor told you. It helps our staff prepare.</p>
+                                <span class="bk-count" id="reasonCount">0 / 500</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="bkTestPicker" <?= $oldUnsure ? 'hidden' : '' ?>>
                     <div class="bk-toolbar">
                         <div class="bk-tabs" role="tablist" aria-label="Test type">
                             <button type="button" class="bk-tab" role="tab" id="tab-lab" aria-controls="list-lab" aria-selected="true">
@@ -310,6 +402,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                         <?= $icon['info'] ?>
                         <span>Test not listed? Book what you can and bring your doctor's request. Our staff will confirm on your visit.</span>
                     </p>
+                    </div>
                 </section>
 
                 <!-- =========================================================
@@ -333,7 +426,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                                     <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
                                 </div>
                                 <div class="bk-cal-grid" id="bkCalGrid" role="group" aria-labelledby="bkCalTitle"></div>
-                                <p class="bk-cal-legend"><span class="lg-open"><b></b>Open</span><span class="lg-closed"><b></b>Closed</span><span><i></i>Today</span></p>
+                                <p class="bk-cal-legend"><span class="lg-open"><b></b>Open</span><span class="lg-closed"><b></b>Closed</span><span class="lg-full"><b></b>Fully booked</span><span><i></i>Today</span></p>
                             </div>
                             <p class="bk-error" id="appointment_date_error" role="alert"></p>
                         </div>
@@ -611,7 +704,19 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
             return { name: b.value, dept: b.dataset.dept, price: parseFloat(b.dataset.price) || 0 };
         });
     }
+    var unsureBox   = $('unsure');
+    var reasonInput = $('visit_reason');
+    var deptRadios  = $$('input[name="unsure_dept"]');
+    var DEPT_LABEL  = { laboratory: 'Laboratory', xray: 'X-ray', both: 'Laboratory and X-ray' };
+    function isUnsure() { return unsureBox.checked; }
+    function unsureDept() {
+        var r = deptRadios.filter(function (x) { return x.checked; })[0];
+        return r ? r.value : '';
+    }
+
     function deptType() {
+        // Not sure of the test, but the department is known: its slots apply.
+        if (isUnsure()) return unsureDept() || 'laboratory';
         var p = picked();
         var lab  = p.some(function (s) { return s.dept === 'lab'; });
         var xray = p.some(function (s) { return s.dept === 'xray'; });
@@ -727,10 +832,62 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         search.focus();
     });
 
+    // "I'm not sure": no tests are booked, so the lists are hidden and
+    // any picks are cleared; staff choose the tests at the clinic.
+    function syncUnsure() {
+        var on = isUnsure();
+        $('bkUnsure').classList.toggle('is-on', on);
+        $('bkUnsureMore').hidden = !on;
+        $('bkTestPicker').hidden = on;
+        if (on) {
+            boxes.forEach(function (b) {
+                b.checked = false;
+                b.closest('.bk-svc').classList.remove('is-on');
+            });
+        }
+    }
+    unsureBox.addEventListener('change', function () {
+        syncUnsure();
+        clearError(null, 'services_error');
+        refreshSummary();
+        if (isUnsure()) (deptRadios.filter(function (r) { return r.checked; })[0] || deptRadios[0]).focus();
+        if (dateInput.value && state.reached >= 2) loadSlots();
+    });
+    deptRadios.forEach(function (r) {
+        r.addEventListener('change', function () {
+            deptRadios.forEach(function (x) { x.closest('.bk-dept-opt').classList.toggle('is-on', x.checked); });
+            clearError($('unsure_dept_group'), 'unsure_dept_error');
+            refreshSummary();
+            // Capacity depends on the department, so open times may change.
+            if (dateInput.value && state.reached >= 2) loadSlots();
+        });
+    });
+
+    var reasonCount = $('reasonCount');
+    function updateReasonCount() {
+        var n = reasonInput.value.length;
+        reasonCount.textContent = n + ' / 500';
+        reasonCount.classList.toggle('near', n > 450);
+    }
+    reasonInput.addEventListener('input', updateReasonCount);
+    updateReasonCount();
+
     function validateStep1(quiet) {
+        if (isUnsure()) {
+            clearError(null, 'services_error');
+            if (!unsureDept()) {
+                if (!quiet) {
+                    showError($('unsure_dept_group'), 'unsure_dept_error', 'Choose Laboratory, X-ray or Both.', false);
+                    deptRadios[0].focus();
+                }
+                return false;
+            }
+            clearError($('unsure_dept_group'), 'unsure_dept_error');
+            return true;
+        }
         if (!picked().length) {
             if (!quiet) {
-                showError(null, 'services_error', 'Pick at least one test to continue.');
+                showError(null, 'services_error', 'Pick at least one test, or choose "I\'m not sure" to continue.');
                 $('services_error').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
             }
             return false;
@@ -756,10 +913,46 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     var today = parseYmd(CFG.today);
     var max   = parseYmd(CFG.max);
 
+    /* Fully booked days, per month and service type ('YYYY-MM|type' =>
+       list of dates). Fetched once per key; a day whose times all turn
+       out taken is added when its slots load. */
+    var fullDays = {};
+    function fullKey(month) { return month + '|' + deptType(); }
+    function isFull(s) {
+        var list = fullDays[fullKey(s.slice(0, 7))];
+        return Array.isArray(list) && list.indexOf(s) !== -1;
+    }
+    function markFull(s) {
+        var list = fullDays[fullKey(s.slice(0, 7))];
+        if (Array.isArray(list) && list.indexOf(s) === -1) { list.push(s); renderCalendarKeepFocus(); }
+    }
+    function loadFullDays() {
+        var month = view.getFullYear() + '-' + String(view.getMonth() + 1).padStart(2, '0');
+        var key = fullKey(month);
+        if (fullDays[key]) return;
+        fullDays[key] = 'loading';
+
+        var url = new URL(CFG.fullDaysUrl, window.location.origin);
+        url.searchParams.set('month', month);
+        url.searchParams.set('type', deptType());
+        fetch(url.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                fullDays[key] = data && data.ok ? (data.full || []) : [];
+                renderCalendarKeepFocus();
+            })
+            .catch(function () { delete fullDays[key]; });
+    }
+    function renderCalendarKeepFocus() {
+        var active = document.activeElement;
+        renderCalendar(active && grid.contains(active) && active.dataset.date ? active.dataset.date : undefined);
+    }
+
     function dayStatus(d) {
         var s = ymd(d);
         if (s < CFG.today || s > CFG.max) return 'out';
         if (closed.indexOf(d.getDay()) !== -1 || hol.indexOf(s) !== -1) return 'closed';
+        if (isFull(s)) return 'full';
         return 'open';
     }
     function firstOpenFrom(d) {
@@ -779,6 +972,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     }
 
     function renderCalendar(focusYmd) {
+        loadFullDays();
         var y = view.getFullYear(), m = view.getMonth();
         title.textContent = view.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
         prev.disabled = y === today.getFullYear() && m === today.getMonth();
@@ -794,9 +988,10 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
             var date = new Date(y, m, d);
             var s = ymd(date);
             var st = dayStatus(date);
-            var cls = 'bk-day' + (s === CFG.today ? ' is-today' : '') + (s === dateInput.value ? ' is-picked' : '') + (st === 'closed' ? ' is-closed' : '');
+            var cls = 'bk-day' + (s === CFG.today ? ' is-today' : '') + (s === dateInput.value ? ' is-picked' : '')
+                + (st === 'closed' ? ' is-closed' : '') + (st === 'full' ? ' is-full' : '');
             var label = date.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })
-                + (st === 'closed' ? ', clinic closed' : '') + (s === CFG.today ? ', today' : '');
+                + (st === 'closed' ? ', clinic closed' : '') + (st === 'full' ? ', fully booked' : '') + (s === CFG.today ? ', today' : '');
             html += '<button type="button" class="' + cls + '" data-date="' + s + '" aria-label="' + label + '"'
                 + (s === dateInput.value ? ' aria-pressed="true"' : ' aria-pressed="false"')
                 + (st !== 'open' ? ' disabled' : '') + ' tabindex="-1">' + d + '</button>';
@@ -887,7 +1082,10 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
             if (s.available) open++;
         });
         if (!open) {
-            slotMessage('<strong>Fully booked</strong><span>Every time on this day is taken. Please try another date.</span>');
+            slotMessage(dateInput.value === CFG.today
+                ? '<strong>No more times today</strong><span>Today\'s remaining times are taken or have passed. Please choose another date.</span>'
+                : '<strong>Fully booked</strong><span>Every time on this day is taken. Please try another date.</span>');
+            markFull(dateInput.value);
             return;
         }
         var html = '';
@@ -1161,7 +1359,9 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         var p = picked();
         var fee = p.reduce(function (t, s) { return t + s.price; }, 0);
         var total = fee + CFG.fee;
-        var testsLabel = p.length ? p.length + (p.length === 1 ? ' test' : ' tests') : 'Tests';
+        var unsure = isUnsure();
+        var testsLabel = unsure ? 'Tests (decided at the clinic)'
+            : (p.length ? p.length + (p.length === 1 ? ' test' : ' tests') : 'Tests');
 
         // Tab pills
         ['lab', 'xray'].forEach(function (d) {
@@ -1184,7 +1384,11 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
         // Aside
         var list = $('sumTests');
-        if (!p.length) {
+        if (unsure) {
+            list.innerHTML = '<li class="is-unsure">' + (unsureDept() ? escapeHtml(DEPT_LABEL[unsureDept()]) + '. ' : '')
+                + 'The ' + (unsureDept() === 'xray' ? 'radiologist' : unsureDept() === 'both' ? 'staff' : 'med tech')
+                + ' will choose your tests; pay for them at the clinic before they start.</li>';
+        } else if (!p.length) {
             list.innerHTML = '<li class="is-empty">None selected yet</li>';
         } else {
             var shown = p.slice(0, 6).map(function (s) {
@@ -1210,7 +1414,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         $('sumTotal').textContent = peso(total);
 
         // Phone bar
-        var info = p.length ? testsLabel : 'No tests yet';
+        var info = unsure ? 'Tests decided at the clinic' : (p.length ? testsLabel : 'No tests yet');
         if (dateInput.value) info += ' · ' + shortDate(dateInput.value) + (state.timeLabel ? ' ' + state.timeLabel : '');
         $('bkBarInfo').textContent = info;
         $('bkBarTotal').textContent = peso(total);
@@ -1226,9 +1430,16 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         $('rvPatient').innerHTML = escapeHtml(nameInput.value.trim()) + '<small>' + escapeHtml(ageInput.value) + ' years old · ' + escapeHtml(gender()) + '</small>';
         var c = country();
         $('rvContact').innerHTML = escapeHtml(emailInput.value.trim()) + '<small>+' + escapeHtml(c.dial) + ' ' + escapeHtml(phoneNat.value.replace(/^0/, '')) + '</small>';
-        $('rvTests').innerHTML = '<ul>' + picked().map(function (s) {
-            return '<li><span>' + escapeHtml(s.name) + '</span><span>' + peso(s.price) + '</span></li>';
-        }).join('') + '</ul>';
+        if (isUnsure()) {
+            var reason = reasonInput.value.trim();
+            $('rvTests').innerHTML = escapeHtml(DEPT_LABEL[unsureDept()] || 'Not sure yet')
+                + '<small>Tests not chosen yet. The department will choose them at the clinic, and you pay for them there before they start.</small>'
+                + (reason ? '<small class="bk-rv-reason">Reason: ' + escapeHtml(reason) + '</small>' : '');
+        } else {
+            $('rvTests').innerHTML = '<ul>' + picked().map(function (s) {
+                return '<li><span>' + escapeHtml(s.name) + '</span><span>' + peso(s.price) + '</span></li>';
+            }).join('') + '</ul>';
+        }
         var notes = otherInput.value.trim();
         $('rvNotesRow').hidden = !notes;
         $('rvNotes').textContent = notes;
@@ -1344,6 +1555,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
        ========================================================= */
     if (timeInput.value) state.timeLabel = slotLabel(timeInput.value);
     if (CFG.slotTaken && dateInput.value) $('bkTimeCleared').hidden = false;
+    syncUnsure();
     renderCalendar();
     refreshSummary();
 

@@ -91,6 +91,13 @@ class SettingsModel extends Model
         return in_array($v, $allowed, true) ? $v : 60;
     }
 
+    /** Patients that can book the same time slot, per department. */
+    public function slotCapacity(): int
+    {
+        $v = (int) $this->get('slot_capacity', 5);
+        return $v >= 1 && $v <= 50 ? $v : 5;
+    }
+
     public function bookingHorizon(): int
     {
         $v = (int) $this->get('booking_horizon', 90);

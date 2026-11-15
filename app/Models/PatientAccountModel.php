@@ -109,7 +109,7 @@ class PatientAccountModel extends Model
     {
         $db   = db_connect();
         $rows = $db->table('appointments')
-            ->select('id, reference_number, appointment_date, appointment_time, service_type, lab_services, xray_services, status, created_at')
+            ->select('id, reference_number, appointment_date, appointment_time, service_type, lab_services, xray_services, visit_reason, status, created_at')
             ->where('patient_account_id', $accountId)
             ->orderBy('appointment_date', 'DESC')
             ->orderBy('appointment_time', 'DESC')

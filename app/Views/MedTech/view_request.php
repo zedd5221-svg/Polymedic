@@ -14,6 +14,8 @@ $status     = (string) $request['status'];
 
 $statusLabel = [
     'pending'     => 'Pending',
+    'needs_services' => 'Choose tests',
+    'unpaid'      => 'Unpaid',
     'in_progress' => 'In progress',
     'draft'       => 'Draft',
     'completed'   => 'Completed',
@@ -23,6 +25,8 @@ $statusLabel = [
 /* Same tones as the Lab requests list */
 $statusTone = [
     'pending'     => 'pending',
+    'needs_services' => 'pending',
+    'unpaid'      => 'pending',
     'in_progress' => 'progress',
     'draft'       => 'draft',
     'completed'   => 'completed',
@@ -111,7 +115,25 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
         </div>
     <?php endif; ?>
 
-    <?php if (!$isPaid && !$isReleased): ?>
+    <?php $billState = $billState ?? null; ?>
+    <?php if ($billState === 'needs_services'): ?>
+        <?= view('partials/add_services', [
+            'action'  => base_url('medtech/request/add-services/' . (int) $request['id']),
+            'catalog' => $serviceCatalog ?? [],
+            'what'    => 'tests',
+            'patient' => (string) $request['patient_name'],
+            'reason'  => $appointment['visit_reason'] ?? '',
+            'locked'  => !empty($assignedTo),
+        ]) ?>
+    <?php elseif ($billState === 'unpaid' && !empty($invoice)): ?>
+        <div class="lab-msg lab-msg--warn" role="alert">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            <div>
+                <strong>Unpaid: invoice <?= esc($invoice['invoice_no']) ?> · ₱<?= number_format((float) $invoice['balance'], 2) ?> due</strong>
+                <p>The patient pays at the front desk. Results can be saved once the invoice is paid in full.</p>
+            </div>
+        </div>
+    <?php elseif (!$isPaid && !$isReleased): ?>
         <div class="lab-msg lab-msg--warn" role="alert">
             <i class="bi bi-lock" aria-hidden="true"></i>
             <div>
@@ -155,7 +177,13 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
                    target="_blank" rel="noopener" class="lab-btn">
                     <i class="bi bi-printer" aria-hidden="true"></i><span>Print</span>
                 </a>
-                <?php if (!$isReleased): ?>
+                <?php if (!empty($pastCount)): ?>
+                    <a href="<?= base_url('medtech/compare/lab/' . (int) $request['id']) ?>" class="lab-btn"
+                       title="Compare with <?= (int) $pastCount ?> earlier result<?= $pastCount === 1 ? '' : 's' ?>">
+                        <i class="bi bi-layout-split" aria-hidden="true"></i><span>Compare (<?= (int) $pastCount ?>)</span>
+                    </a>
+                <?php endif; ?>
+                <?php if (!$isReleased && $isPaid): ?>
                     <button type="button" class="lab-btn lab-btn--go" onclick="releaseResult(<?= (int) $request['id'] ?>)">
                         <i class="bi bi-check2-all" aria-hidden="true"></i><span>Release result</span>
                     </button>
@@ -182,7 +210,7 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
                     <dd><?= esc($releasedOn ?? '—') ?></dd>
                 <?php else: ?>
                     <dt>Payment</dt>
-                    <dd class="lab-pay lab-pay--<?= $isPaid ? 'ok' : 'due' ?>"><?= $isPaid ? 'Paid' : 'Not paid' ?></dd>
+                    <dd class="lab-pay lab-pay--<?= $isPaid ? 'ok' : 'due' ?>"><?= $isPaid ? 'Paid' : ($billState === 'needs_services' ? 'Tests not chosen' : ($billState === 'unpaid' ? 'Unpaid' : 'Not paid')) ?></dd>
                 <?php endif; ?>
             </div>
         </dl>

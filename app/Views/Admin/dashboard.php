@@ -215,7 +215,7 @@ $kpiBoard = [
                                         <?= esc($apptDate) ?><?= $apptTime !== '' ? ' &middot; ' . esc($apptTime) : '' ?>
                                     <?php endif; ?>
                                     <?php if ($svcType !== ''): ?>
-                                        <span class="pending-tag pending-tag--<?= esc($svcType, 'attr') ?>"><?= esc(ucfirst($svcType)) ?></span>
+                                        <span class="pending-tag pending-tag--<?= esc($svcType, 'attr') ?>"><?= esc($svcType === 'consultation' ? 'Not sure yet' : ucfirst($svcType)) ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>

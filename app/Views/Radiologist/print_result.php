@@ -434,8 +434,8 @@ $releasedOn = !empty($examination['released_at'])
     ? date('M j, Y g:i A', strtotime($examination['released_at']))
     : '—';
 
-$findings       = trim((string) ($examination['findings'] ?? ''));
 $interpretation = trim((string) ($examination['interpretation'] ?? ''));
+$comparison     = trim((string) ($examination['comparison'] ?? ''));
 
 /*
  * -------- PRC license number --------
@@ -595,16 +595,10 @@ $imageCount = count($imageUrls);
     <!-- ================= COMPARISON ================= -->
     <div class="section">
         <p class="section-key">Comparison</p>
-        <p class="section-body placeholder">No prior studies available for comparison.</p>
-    </div>
-
-    <!-- ================= FINDINGS ================= -->
-    <div class="section">
-        <p class="section-key">Findings</p>
-        <?php if ($findings !== ''): ?>
-            <p class="section-body"><?= nl2br(esc($findings)) ?></p>
+        <?php if ($comparison !== ''): ?>
+            <p class="section-body"><?= esc($comparison) ?></p>
         <?php else: ?>
-            <p class="section-body placeholder">No findings recorded.</p>
+            <p class="section-body placeholder">No prior studies available for comparison.</p>
         <?php endif; ?>
     </div>
 

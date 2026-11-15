@@ -10,15 +10,18 @@ use App\Models\ServiceModel;
 use App\Models\UserModel;
 use App\Controllers\Concerns\HandlesDepartmentReports;
 use App\Controllers\Concerns\HandlesPatientTransfers;
+use App\Controllers\Concerns\HandlesRequestServices;
 
 class Radiologist extends BaseController
 {
     use HandlesDepartmentReports;
     use HandlesPatientTransfers;
+    use HandlesRequestServices;
 
     protected function transferType(): string { return DiagnosticRequestModel::TYPE_XRAY; }
     protected function transferBase(): string { return 'radiologist'; }
     protected function transferHome(): string { return 'radiologist/examinations'; }
+    protected function requestViewPath(int $id): string { return 'radiologist/examination/view/' . $id; }
 
     private function checkAuth()
     {
@@ -80,7 +83,7 @@ class Radiologist extends BaseController
      */
     private function requestIsPaid(int $id, string $type = DiagnosticRequestModel::TYPE_XRAY): bool
     {
-        return !empty((new PaymentModel())->getByRequest($id, $type));
+        return DiagnosticRequestModel::isPaid($id, $type);
     }
 
     private function getAvailableXrayServices()
@@ -363,7 +366,7 @@ class Radiologist extends BaseController
             ->orderBy('created_at', 'DESC')
             ->findAll();
 
-        $data['examinations'] = DiagnosticRequestModel::withDepartmentStatus($data['examinations']);
+        $data['examinations'] = DiagnosticRequestModel::withDepartmentStatus($data['examinations'], true);
         $data['counts']       = $this->departmentCounts();
         $data['transfer']     = $this->transferPanelData();
 
@@ -378,7 +381,7 @@ class Radiologist extends BaseController
         $model = new DiagnosticRequestModel();
         $data['examination'] = $this->findXray($id);
         if ($data['examination']) {
-            [$data['examination']] = DiagnosticRequestModel::withDepartmentStatus([$data['examination']]);
+            [$data['examination']] = DiagnosticRequestModel::withDepartmentStatus([$data['examination']], true);
         }
 
         if (!$data['examination']) {
@@ -388,10 +391,25 @@ class Radiologist extends BaseController
 
         // Pass the payment state to the view so it can disable the
         // report form when the study has not been paid yet.
-        $data['isPaid'] = $this->requestIsPaid((int) $id, DiagnosticRequestModel::TYPE_XRAY);
+        $data['isPaid'] = !empty($data['examination']['is_paid']);
+
+        // Patient booked without choosing an exam: the radiologist adds
+        // it, which raises the invoice the front desk collects.
+        $data['billState']      = $data['examination']['bill_state'] ?? null;
+        $data['invoice']        = $data['examination']['invoice'] ?? null;
+        $data['serviceCatalog'] = $data['billState'] === DiagnosticRequestModel::STATE_NEEDS_SERVICES
+            ? $this->departmentCatalog() : [];
+        $data['visitReason'] = '';
+        if ($data['billState'] === DiagnosticRequestModel::STATE_NEEDS_SERVICES && !empty($data['examination']['appointment_id'])) {
+            $appointment         = (new AppointmentModel())->find((int) $data['examination']['appointment_id']);
+            $data['visitReason'] = (string) ($appointment['visit_reason'] ?? '');
+        }
 
         // Set when another radiologist has this study; saving is refused.
         $data['assignedTo'] = DiagnosticRequestModel::assignedToOther($data['examination'], PaymentModel::currentStaffId());
+
+        // Earlier X-ray studies for this patient, for the Compare button.
+        $data['pastCount'] = count($model->patientHistory($data['examination'], DiagnosticRequestModel::TYPE_XRAY));
 
         return view('Radiologist/view_examination', $data);
     }
@@ -401,7 +419,6 @@ class Radiologist extends BaseController
         $redirect = $this->checkAuth();
         if ($redirect) return $redirect;
 
-        $findings       = $this->request->getPost('findings');
         $interpretation = $this->request->getPost('interpretation');
 
         try {
@@ -434,10 +451,12 @@ class Radiologist extends BaseController
                 : $examination['status'];
 
             $update = [
-                'findings'       => $findings,
                 'interpretation' => $interpretation,
                 'status'         => $status,
             ];
+            if (($comparison = $this->comparisonToSave($examination)) !== null) {
+                $update['comparison'] = $comparison;
+            }
 
             if (empty($examination['radiologist_name'])) {
                 $update['radiologist_name'] = PaymentModel::currentCashierName();
@@ -446,8 +465,8 @@ class Radiologist extends BaseController
 
             $model->update($id, $update);
 
-            return redirect()->to(base_url('radiologist/examination/view/' . $id))
-                            ->with('success', 'Draft saved. Complete it when both sections are filled.');
+            return redirect()->to($this->reportReturnUrl((int) $id))
+                            ->with('success', 'Draft saved. Complete it when the impression is filled.');
 
         } catch (\Exception $e) {
             log_message('error', 'Save draft error: ' . $e->getMessage());
@@ -460,7 +479,6 @@ class Radiologist extends BaseController
         $redirect = $this->checkAuth();
         if ($redirect) return $redirect;
 
-        $findings       = trim((string) $this->request->getPost('findings'));
         $interpretation = trim((string) $this->request->getPost('interpretation'));
 
         try {
@@ -486,20 +504,18 @@ class Radiologist extends BaseController
                                 ->with('error', 'This report has already been released and cannot be edited.');
             }
 
-            $missing = [];
-            if ($findings === '')       { $missing[] = 'Findings'; }
-            if ($interpretation === '') { $missing[] = 'Impression'; }
-
-            if (!empty($missing)) {
+            if ($interpretation === '') {
                 return redirect()->to(base_url('radiologist/examination/view/' . $id))
-                                ->with('error', 'Cannot complete this report: ' . implode(' and ', $missing) . ' must not be empty. Use Save draft to keep working.');
+                                ->with('error', 'Cannot complete this report: Impression must not be empty. Use Save draft to keep working.');
             }
 
             $update = [
-                'findings'       => $findings,
                 'interpretation' => $interpretation,
                 'status'         => 'completed',
             ];
+            if (($comparison = $this->comparisonToSave($examination)) !== null) {
+                $update['comparison'] = $comparison;
+            }
 
             if (empty($examination['radiologist_name'])) {
                 $update['radiologist_name'] = PaymentModel::currentCashierName();
@@ -508,7 +524,7 @@ class Radiologist extends BaseController
 
             $model->update($id, $update);
 
-            return redirect()->to(base_url('radiologist/examination/view/' . $id))
+            return redirect()->to($this->reportReturnUrl((int) $id))
                             ->with('success', 'Report completed. Ready to release.');
 
         } catch (\Exception $e) {
@@ -608,26 +624,55 @@ class Radiologist extends BaseController
     }
 
     /**
-     * Save the Findings / Impression text that came along with an image
+     * The Comparison line to store, or null when the form did not send one.
+     * With no earlier X-ray study on file there is nothing to compare, so
+     * it is always "None available." whatever was posted.
+     */
+    private function comparisonToSave(array $examination): ?string
+    {
+        $posted = $this->request->getPost('comparison');
+        if ($posted === null) {
+            return null;
+        }
+        $history = (new DiagnosticRequestModel())->patientHistory($examination, DiagnosticRequestModel::TYPE_XRAY);
+        return $history === [] ? \App\Controllers\Compare::comparisonLine([]) : trim((string) $posted);
+    }
+
+    /**
+     * Where a report save goes back to: the comparison page when the
+     * radiologist wrote the report there (keeping the picked studies),
+     * otherwise the examination page.
+     */
+    private function reportReturnUrl(int $id): string
+    {
+        if ($this->request->getPost('back') !== 'compare') {
+            return base_url('radiologist/examination/view/' . $id);
+        }
+        $with = array_map('intval', (array) ($this->request->getPost('with') ?? []));
+        return base_url('radiologist/compare/xray/' . $id) . '?' . http_build_query(['picked' => 1, 'with' => $with]);
+    }
+
+    /**
+     * Save the Impression text that came along with an image
      * upload or removal, as a draft. Same rules as saveDraft(): the status
      * is never moved backwards and the radiologist is credited on first save.
      * Does nothing if the form did not send the text or it is unchanged.
      */
     private function keepTypedReport(array $examination): void
     {
-        $findings       = $this->request->getPost('findings');
         $interpretation = $this->request->getPost('interpretation');
+        $comparison     = $this->comparisonToSave($examination);
 
-        if ($findings === null && $interpretation === null) {
+        if ($interpretation === null && $comparison === null) {
             return;
         }
 
         $update = [];
-        if ($findings !== null && (string) $findings !== (string) ($examination['findings'] ?? '')) {
-            $update['findings'] = (string) $findings;
-        }
         if ($interpretation !== null && (string) $interpretation !== (string) ($examination['interpretation'] ?? '')) {
             $update['interpretation'] = (string) $interpretation;
+        }
+        if ($comparison !== null && $comparison !== (string) ($examination['comparison'] ?? '')) {
+            $update['comparison'] = $comparison;
         }
         if ($update === []) {
             return;
@@ -669,7 +714,7 @@ class Radiologist extends BaseController
         }
 
         // Uploading / removing an image reloads the page; keep whatever
-        // was typed in Findings / Impression instead of losing it.
+        // was typed in the Impression instead of losing it.
         $this->keepTypedReport($examination);
 
         $files = $this->request->getFileMultiple('xray_images');
@@ -789,7 +834,7 @@ class Radiologist extends BaseController
         }
 
         // Uploading / removing an image reloads the page; keep whatever
-        // was typed in Findings / Impression instead of losing it.
+        // was typed in the Impression instead of losing it.
         $this->keepTypedReport($examination);
 
         $paths = [];
@@ -809,8 +854,18 @@ class Radiologist extends BaseController
 
         $paths = array_values(array_filter($paths, static fn ($p) => $p !== $path));
 
+        // Keep the file while another study still points at it.
+        $sharedElsewhere = db_connect()->table('diagnostic_requests')
+            ->where('id !=', (int) $id)
+            ->groupStart()
+                ->where('image_path', $path)
+                ->orLike('image_paths', json_encode($path), 'both', null, true)
+                ->orLike('image_paths', $path, 'both', null, true)
+            ->groupEnd()
+            ->countAllResults() > 0;
+
         $normalized = str_replace('\\', '/', $path);
-        if (str_starts_with($normalized, 'uploads/xray/') && !str_contains($normalized, '..')) {
+        if (!$sharedElsewhere && str_starts_with($normalized, 'uploads/xray/') && !str_contains($normalized, '..')) {
             $full = FCPATH . $normalized;
             if (is_file($full)) {
                 @unlink($full);
@@ -852,13 +907,15 @@ class Radiologist extends BaseController
                                 ->with('error', 'This result has already been released.');
             }
 
-            $missing = [];
-            if (trim((string) ($examination['findings'] ?? '')) === '')       { $missing[] = 'Findings'; }
-            if (trim((string) ($examination['interpretation'] ?? '')) === '') { $missing[] = 'Impression'; }
-
-            if (!empty($missing)) {
+            if (trim((string) ($examination['interpretation'] ?? '')) === '') {
                 return redirect()->to(base_url('radiologist/examination/view/' . $id))
-                                ->with('error', 'Cannot release: ' . implode(' and ', $missing) . ' must be filled first.');
+                                ->with('error', 'Cannot release: Impression must be filled first.');
+            }
+
+            // Same order as the page: Save report first, then release.
+            if ($examination['status'] !== DiagnosticRequestModel::STATUS_COMPLETED) {
+                return redirect()->to(base_url('radiologist/examination/view/' . $id))
+                                ->with('error', 'Cannot release yet: click Save report first.');
             }
 
             $update = [
@@ -872,6 +929,14 @@ class Radiologist extends BaseController
             }
 
             $model->update($id, $update);
+
+            NotificationModel::notify(
+                'xray',
+                'X-ray Result Released',
+                'X-ray result released for patient ' . $examination['patient_name'],
+                $id,
+                'radiologist/examination/view/' . $id
+            );
 
             return redirect()->to(base_url('radiologist/examinations'))
                             ->with('success', 'Result released. Ready to print at the front desk.');

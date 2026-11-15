@@ -1272,6 +1272,10 @@
             ['seg' => 'receptionist/patients',            'icon' => 'bi-people-fill',          'label' => 'Patients'],
             ['seg' => 'receptionist/diagnostic-requests', 'icon' => 'bi-file-earmark-medical', 'label' => 'Diagnostic Requests', 'badge' => $pendingDiagnostic],
         ],
+        'Result Comparison' => [
+            ['seg' => 'receptionist/compare/lab',  'icon' => 'bi-clipboard2-pulse', 'label' => 'Lab Comparison'],
+            ['seg' => 'receptionist/compare/xray', 'icon' => 'bi-images',           'label' => 'X-ray Comparison'],
+        ],
         'Financial' => [
             ['seg' => 'receptionist/billing',  'icon' => 'bi-receipt',        'label' => 'Billing'],
             ['seg' => 'receptionist/payments', 'icon' => 'bi-credit-card',    'label' => 'Payments'],

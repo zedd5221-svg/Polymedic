@@ -426,12 +426,51 @@ $countTests = static function (array $panel): int {
     .pm-search .pm-search-clear[hidden] { display: none; }
     .pm-search .pm-search-clear svg { width: 16px; height: 16px; }
 
+    .pm-toolbar-end { display: flex; align-items: center; gap: .5rem; flex: 0 1 560px; justify-content: flex-end; }
+    .pm-toolbar-end .pm-search { flex: 1 1 auto; }
+
+    /* Services | Prices switch: same look as the department tabs */
+    .pm-view { display: inline-flex; flex-shrink: 0; padding: 4px; gap: 4px; background: #e4eaf2; border-radius: 10px; }
+    .pm-view-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+        min-height: 40px; padding: 0 .9rem; border: 0; border-radius: 7px;
+        background: transparent; font: inherit; font-size: .9375rem; font-weight: 600; color: var(--pm-muted);
+        cursor: pointer; transition: background-color .15s ease, color .15s ease;
+    }
+    .pm-view-btn:hover { color: var(--pm-ink); }
+    .pm-view-btn[aria-pressed="true"] { background: var(--pm-white); color: var(--pm-blue); box-shadow: 0 1px 3px rgba(10,43,78,.12); }
+    .pm-view-btn:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: 1px; }
+    .pm-view-btn svg { width: 18px; height: 18px; }
+
     @media (max-width: 767.98px) {
         .pm-toolbar { flex-direction: column; align-items: stretch; margin: 0 0 .5rem; padding: 0; }
         .pm-tabs { display: flex; }
         .pm-tab { flex: 1; padding: 0 .5rem; }
         .pm-search { flex-basis: auto; }
+        .pm-toolbar-end { flex: none; flex-direction: column; align-items: stretch; }
+        .pm-view { display: flex; }
+        .pm-view-btn { flex: 1; }
     }
+
+    /* Prices view */
+    .pm-price-table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+    .pm-price-table th {
+        padding: .625rem 1.5rem; border-bottom: 1px solid var(--pm-line); background: var(--pm-page);
+        font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--pm-muted); text-align: left;
+    }
+    .pm-price-table td { padding: .75rem 1.5rem; border-bottom: 1px solid var(--pm-line); color: var(--pm-ink); vertical-align: top; }
+    .pm-price-table tbody tr:last-child td { border-bottom: 0; }
+    .pm-price-table tbody tr:hover td { background: #fafbfd; }
+    .pm-price-table th:last-child, .pm-price-table td:last-child { width: 10rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+    .pm-price-table th:last-child { font-weight: 600; }
+    .pm-price-name { overflow-wrap: anywhere; }
+    .pm-price-name mark { padding: 0 2px; border-radius: 3px; background: var(--pm-teal-soft); color: inherit; }
+    .pm-price-table tr[hidden] { display: none; }
+    @media (max-width: 575.98px) {
+        .pm-price-table th, .pm-price-table td { padding-left: 1.125rem; padding-right: 1.125rem; }
+        .pm-price-table th:last-child, .pm-price-table td:last-child { width: 7.5rem; padding-left: .5rem; }
+    }
+    [data-view-only][hidden] { display: none; }
 
     .pm-panel {
         background: var(--pm-white);
@@ -712,6 +751,9 @@ $icon = [
     'scan'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M9 10h6M9 14h6"/></svg>',
 ];
 $icon['info'] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+$icon['tag'] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>';
+$icon['list'] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>';
+$peso     = static fn ($n) => '₱' . number_format((float) $n, 2);
 $tabIcon  = ['lab' => $icon['flask'], 'xray' => $icon['scan']];
 $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
 ?>
@@ -794,15 +836,21 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     <?php $first = false; endforeach; ?>
                 </div>
 
-                <div class="pm-search">
-                    <label for="pmTestSearch" class="visually-hidden">Search tests</label>
-                    <?= $icon['search'] ?>
-                    <input type="search" id="pmTestSearch" placeholder="Search tests" autocomplete="off" enterkeyhint="search">
-                    <button type="button" class="pm-search-clear" aria-label="Clear search" hidden><?= $icon['x'] ?></button>
+                <div class="pm-toolbar-end">
+                    <div class="pm-search">
+                        <label for="pmTestSearch" class="visually-hidden">Search tests</label>
+                        <?= $icon['search'] ?>
+                        <input type="search" id="pmTestSearch" placeholder="Search tests" autocomplete="off" enterkeyhint="search">
+                        <button type="button" class="pm-search-clear" aria-label="Clear search" hidden><?= $icon['x'] ?></button>
+                    </div>
+                    <div class="pm-view" role="group" aria-label="Show">
+                        <button type="button" class="pm-view-btn" data-view="services" aria-pressed="true"><?= $icon['list'] ?>Services</button>
+                        <button type="button" class="pm-view-btn" data-view="prices" aria-pressed="false"><?= $icon['tag'] ?>Prices</button>
+                    </div>
                 </div>
             </div>
 
-            <p class="pm-tip">
+            <p class="pm-tip" data-view-only="services">
                 <?= $icon['info'] ?>
                 <span><strong>Not sure which test you need?</strong> Tap a test to read what it is and what it's for. Follow your doctor's request, and do a little research first before choosing. Still unsure? Call us at <a class="pm-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
             </p>
@@ -860,6 +908,44 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     </div>
                 </div>
             <?php $first = false; endforeach; ?>
+
+            <!-- Prices view: every active service and its price, from Admin > Services.
+                 Same tabs and search as the services view; one view shows at a time. -->
+            <?php foreach (array_keys($services) as $key): $rows = $priceList[$key] ?? []; ?>
+                <div class="pm-panel pm-price-panel" id="prices-<?= $key ?>" role="tabpanel" aria-labelledby="tab-<?= $key ?>" data-key="<?= $key ?>" hidden>
+                    <div class="pm-panel-head">
+                        <div>
+                            <h3><?= $tabLabel[$key] ?> prices</h3>
+                            <p>Price per test. A <?= $peso(config('Clinic')->consultationFee) ?> consultation fee is added to every visit. Pay at the clinic.</p>
+                        </div>
+                    </div>
+
+                    <?php if ($rows): ?>
+                        <table class="pm-price-table">
+                            <thead><tr><th scope="col">Service</th><th scope="col">Price</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($rows as $row): ?>
+                                    <tr data-name="<?= esc($row['name'], 'attr') ?>">
+                                        <td class="pm-price-name"><?= esc($row['name']) ?></td>
+                                        <td><?= $peso($row['charge']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php endif; ?>
+
+                    <div class="pm-empty" <?= $rows ? 'hidden' : '' ?>>
+                        <?php if ($rows): ?>
+                            <strong>No matching services</strong>
+                            <p>Check the spelling or try a shorter term.</p>
+                            <button type="button" class="pm-btn pm-btn-outline pm-btn-sm pm-empty-switch" hidden></button>
+                        <?php else: ?>
+                            <strong>No <?= strtolower($tabLabel[$key]) ?> prices listed right now</strong>
+                            <p>Please ask our front desk on your visit.</p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
 
             <div class="pm-cta-band">
                 <div>
@@ -926,23 +1012,49 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
     var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
     var tabs   = $$('.pm-tab');
-    var panels = $$('.pm-panel');
+    var panels = $$('.pm-panel:not(.pm-price-panel)');
+    var pricePanels = $$('.pm-price-panel');
+    var viewBtns = $$('.pm-view-btn');
     var search = $('#pmTestSearch');
     var clear  = $('.pm-search-clear');
     var mobile = window.matchMedia('(max-width: 767.98px)');
     var label  = { lab: 'Laboratory', xray: 'X-ray' };
+    var view   = 'services';                    // 'services' | 'prices'
+    var totals = { services: {}, prices: {} };  // search matches per department
     if (!tabs.length || !search) return;
 
-    /* ---------- Tabs ---------- */
+    /* ---------- Tabs (the department tab shows that department in the current view) ---------- */
+    function panelFor(key, v) {
+        return document.getElementById((v === 'prices' ? 'prices-' : 'panel-') + key);
+    }
     function selectTab(tab, focus) {
         tabs.forEach(function (t) {
-            var on = t === tab;
+            var on  = t === tab;
+            var key = t.id.replace('tab-', '');
             t.setAttribute('aria-selected', on ? 'true' : 'false');
             t.tabIndex = on ? 0 : -1;
-            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+            t.setAttribute('aria-controls', panelFor(key, view).id);
+            panelFor(key, 'services').hidden = !(on && view === 'services');
+            panelFor(key, 'prices').hidden   = !(on && view === 'prices');
         });
         if (focus) tab.focus();
     }
+    function currentTab() {
+        return tabs.filter(function (t) { return t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
+    }
+
+    /* ---------- Services | Prices switch: one view at a time ---------- */
+    function setView(v) {
+        view = v;
+        viewBtns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-view') === v ? 'true' : 'false'); });
+        $$('[data-view-only]').forEach(function (el) { el.hidden = el.getAttribute('data-view-only') !== v; });
+        closeDefs();
+        selectTab(currentTab());
+        updateCounts();
+    }
+    viewBtns.forEach(function (b) {
+        b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
+    });
     tabs.forEach(function (tab, i) {
         tab.addEventListener('click', function () { selectTab(tab); });
         tab.addEventListener('keydown', function (e) {
@@ -993,10 +1105,59 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
     }
+    function highlight(name, q, at) {
+        return q
+            ? escapeHtml(name.slice(0, at)) + '<mark>' + escapeHtml(name.slice(at, at + q.length)) + '</mark>' + escapeHtml(name.slice(at + q.length))
+            : escapeHtml(name);
+    }
+    // Tab counts follow the view on screen.
+    function updateCounts() {
+        Object.keys(totals[view]).forEach(function (key) {
+            $('[data-count-for="' + key + '"]').textContent = totals[view][key];
+        });
+    }
+    // "No matches here, N in the other department" for one view's panels.
+    function syncEmpty(list, counts) {
+        list.forEach(function (panel) {
+            var key   = panel.getAttribute('data-key');
+            var empty = $('.pm-empty', panel);
+            var sw    = $('.pm-empty-switch', panel);
+            if (!sw) return; // department has nothing listed at all
+            var other = Object.keys(counts).filter(function (k) { return k !== key && counts[k] > 0; })[0];
+            empty.hidden = counts[key] !== 0;
+            sw.hidden = !other;
+            if (other) {
+                sw.textContent = 'Show ' + counts[other] + ' ' + (counts[other] === 1 ? 'match' : 'matches') + ' in ' + label[other];
+                sw.onclick = function () { selectTab(document.getElementById('tab-' + other), true); };
+            }
+        });
+    }
+    function filterPrices(q) {
+        pricePanels.forEach(function (panel) {
+            var rows  = $$('tbody tr', panel);
+            var shown = 0;
+            rows.forEach(function (tr) {
+                var name = tr.getAttribute('data-name');
+                var at   = name.toLowerCase().indexOf(q);
+                var hit  = !q || at !== -1;
+                tr.hidden = !hit;
+                if (hit) {
+                    shown++;
+                    $('.pm-price-name', tr).innerHTML = highlight(name, q, at);
+                }
+            });
+            var table = $('.pm-price-table', panel);
+            if (table) table.hidden = shown === 0;
+            totals.prices[panel.getAttribute('data-key')] = shown;
+        });
+        syncEmpty(pricePanels, totals.prices);
+    }
+
     function filter() {
         var q = search.value.trim().toLowerCase();
-        var totals = {};
+        totals.services = {};
         clear.hidden = !search.value;
+        filterPrices(q);
 
         panels.forEach(function (panel) {
             var total = 0;
@@ -1010,31 +1171,18 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     li.hidden = !hit;
                     if (hit) {
                         shown++;
-                        $('.pm-test-label', li).innerHTML = q
-                            ? escapeHtml(name.slice(0, at)) + '<mark>' + escapeHtml(name.slice(at, at + q.length)) + '</mark>' + escapeHtml(name.slice(at + q.length))
-                            : escapeHtml(name);
+                        $('.pm-test-label', li).innerHTML = highlight(name, q, at);
                     }
                 });
                 g.hidden = shown === 0;
                 $('[data-group-count]', g).textContent = shown + (shown === 1 ? ' test' : ' tests');
                 total += shown;
             });
-            totals[panel.getAttribute('data-key')] = total;
-            $('[data-count-for="' + panel.getAttribute('data-key') + '"]').textContent = total;
+            totals.services[panel.getAttribute('data-key')] = total;
         });
 
-        panels.forEach(function (panel) {
-            var key   = panel.getAttribute('data-key');
-            var empty = $('.pm-empty', panel);
-            var sw    = $('.pm-empty-switch', panel);
-            var other = Object.keys(totals).filter(function (k) { return k !== key && totals[k] > 0; })[0];
-            empty.hidden = totals[key] !== 0;
-            sw.hidden = !other;
-            if (other) {
-                sw.textContent = 'Show ' + totals[other] + ' ' + (totals[other] === 1 ? 'match' : 'matches') + ' in ' + label[other];
-                sw.onclick = function () { selectTab(document.getElementById('tab-' + other), true); };
-            }
-        });
+        syncEmpty(panels, totals.services);
+        updateCounts();
     }
     search.addEventListener('input', filter);
 
@@ -1083,6 +1231,8 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
         });
         $$('.pm-hero .pm-btn-inverse, .pm-cta-band .pm-btn, .pm-howto .pm-btn, .pm-footer').forEach(function (el) { io.observe(el); });
     }
+
+    filter(); // fill the per-view counts
 })();
 </script>
 

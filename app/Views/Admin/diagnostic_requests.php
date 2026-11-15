@@ -137,6 +137,11 @@ $filterTabs = [
                 <option value="online">Online</option>
                 <option value="walkin">Walk-in</option>
             </select>
+
+            <?= view('partials/month_filter', [
+                'id'    => 'monthRequests',
+                'dates' => array_map(static fn ($r) => $r['request_date'] ?? $r['created_at'] ?? null, $requests),
+            ]) ?>
         </div>
 
         <div class="dx-grid-wrap" id="dxTableWrap"<?= empty($requests) ? ' hidden' : '' ?>>
@@ -221,6 +226,7 @@ $filterTabs = [
                              data-key="<?= esc($key, 'attr') ?>"
                              data-id="<?= esc($id, 'attr') ?>"
                              data-type="<?= esc($type, 'attr') ?>"
+                             data-month="<?= ($monthTs = strtotime((string) ($request['request_date'] ?? $request['created_at'] ?? ''))) ? date('Y-m', $monthTs) : '' ?>"
                              data-source="<?= esc($sourceKey ?? '', 'attr') ?>"
                              data-status="<?= esc($status, 'attr') ?>"
                              data-statuses="<?= esc(implode(' ', $monitor['tags']), 'attr') ?>"
@@ -271,7 +277,7 @@ $filterTabs = [
                                     <?= esc(implode(', ', $shown)) ?><?php if ($extra > 0): ?> <span class="dx-svcs-more">+<?= $extra ?></span><?php endif; ?>
                                 </span>
                             <?php else: ?>
-                                <span class="dx-svcs dx-muted">No services listed</span>
+                                <span class="dx-svcs dx-muted">Tests to be chosen by the department</span>
                             <?php endif; ?>
                             <span class="dx-referrer">
                                 <?= $doctor !== '' ? 'Ref. ' . esc($doctor) : '<span class="dx-muted">No referring physician</span>' ?>
@@ -1340,6 +1346,7 @@ $filterTabs = [
 .dx-status--completed { --tone-bg: #ECFDF3; --tone-fg: #067647; --tone-dot: #17B26A; }
 .dx-status--released  { --tone-bg: #E6F6F4; --tone-fg: #0E6E64; --tone-dot: #0E8A7E; }
 .dx-status--cancelled { --tone-bg: var(--pm-subtle); --tone-fg: #475467; --tone-dot: #98A2B3; }
+.dx-status--unpaid    { --tone-bg: #FEF3F2; --tone-fg: #B42318; --tone-dot: #F04438; }
 
 /* ---- action ---- */
 
@@ -2102,7 +2109,7 @@ $filterTabs = [
     var container = byId('dxRows');
     var cards = container ? Array.prototype.slice.call(container.querySelectorAll('.dx-card')) : [];
     var matches = cards.slice();
-    var state = { status: 'all', type: 'all', source: 'all', term: '', page: 1 };
+    var state = { status: 'all', type: 'all', source: 'all', month: '', term: '', page: 1 };
 
     var searchInput = byId('searchRequests');
     var typeFilter  = byId('dxTypeFilter');
@@ -2114,6 +2121,7 @@ $filterTabs = [
             return (state.status === 'all' || tags.indexOf(' ' + state.status + ' ') !== -1) &&
                    (state.type === 'all' || card.dataset.type === state.type) &&
                    (state.source === 'all' || card.dataset.source === state.source) &&
+                   (state.month === '' || card.dataset.month === state.month) &&
                    (state.term === '' || (card.dataset.search || '').indexOf(state.term) !== -1);
         });
         if (!keepPage) { state.page = 1; }
@@ -2240,6 +2248,14 @@ $filterTabs = [
         });
     }
 
+    var monthFilter = byId('monthRequests');
+    if (monthFilter) {
+        monthFilter.addEventListener('change', function () {
+            state.month = monthFilter.value;
+            applyFilters();
+        });
+    }
+
     byId('dxPager').addEventListener('click', function (e) {
         var btn = e.target.closest('.dx-page');
         if (!btn || btn.disabled) { return; }
@@ -2252,7 +2268,9 @@ $filterTabs = [
         if (searchInput) { searchInput.value = ''; }
         if (typeFilter) { typeFilter.value = 'all'; }
         if (sourceFilter) { sourceFilter.value = 'all'; }
+        if (monthFilter) { monthFilter.value = ''; }
         state.source = 'all';
+        state.month = '';
         state.term = '';
         state.type = 'all';
         setStatusTab('all');
@@ -2682,7 +2700,7 @@ $filterTabs = [
                         ' services have no price on file.</p>';
             }
         } else {
-            html += '<p class="dx-note-small">No services listed.</p>';
+            html += '<p class="dx-note-small">Tests to be chosen by the department.</p>';
         }
 
         html += '</section>';

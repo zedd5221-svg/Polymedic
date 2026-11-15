@@ -1297,6 +1297,7 @@
         'Radiology' => [
             ['seg' => 'radiologist/dashboard',    'icon' => 'bi-grid-1x2-fill',     'label' => 'Dashboard'],
             ['seg' => 'radiologist/examinations', 'icon' => 'bi-radioactive',       'label' => 'Examinations', 'badge' => $pendingXray],
+            ['seg' => 'radiologist/compare/xray', 'icon' => 'bi-images',            'label' => 'Compare Studies'],
             ['seg' => 'radiologist/reports',      'icon' => 'bi-file-earmark-text', 'label' => 'Reports'],
         ],
         'Account' => [

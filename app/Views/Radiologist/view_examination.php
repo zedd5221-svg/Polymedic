@@ -12,10 +12,13 @@
     $isEditable = !$isReleased;
 
     /* Payment state passed by the controller. */
-    $isPaid = !empty($isPaid ?? false);
+    $isPaid    = !empty($isPaid ?? false);
+    $billState = $billState ?? null;
 
     $statusMeta = [
         'pending'     => ['label' => 'Pending',     'tone' => 'pending'],
+        'needs_services' => ['label' => 'Choose exam', 'tone' => 'pending'],
+        'unpaid'      => ['label' => 'Unpaid',      'tone' => 'pending'],
         'in_progress' => ['label' => 'In reading',  'tone' => 'progress'],
         'processing'  => ['label' => 'In reading',  'tone' => 'progress'],
         'completed'   => ['label' => 'Completed',   'tone' => 'completed'],
@@ -29,10 +32,9 @@
         $radiologistName = trim((string) (session()->get('full_name') ?? ''));
     }
 
-    $findings       = (string) ($examination['findings'] ?? '');
     $interpretation = (string) ($examination['interpretation'] ?? '');
 
-    $reportComplete = trim($findings) !== '' && trim($interpretation) !== '';
+    $reportComplete = trim($interpretation) !== '';
 
     /*
      * Collect every image path for this study.
@@ -138,6 +140,14 @@
                         <span class="xv-tag-stat" title="Urgent">STAT</span>
                     <?php endif; ?>
                     <span class="xv-status xv-status--<?= esc($status['tone'], 'attr') ?>"><?= esc($status['label']) ?></span>
+                    <?php if (!empty($pastCount)): ?>
+                        <a href="<?= base_url('radiologist/compare/xray/' . (int) $examination['id']) ?>"
+                           class="xv-btn xv-btn--sm"
+                           title="Compare with <?= (int) $pastCount ?> earlier stud<?= $pastCount === 1 ? 'y' : 'ies' ?>">
+                            <i class="bi bi-layout-split" aria-hidden="true"></i>
+                            Compare (<?= (int) $pastCount ?>)
+                        </a>
+                    <?php endif; ?>
                     <?php if ($isReleased): ?>
                         <a href="<?= base_url('radiologist/examination/print/' . (int) $examination['id']) ?>"
                            class="xv-btn xv-btn--sm"
@@ -180,6 +190,25 @@
             </dl>
         </section>
 
+        <?php if ($billState === 'needs_services'): ?>
+            <?= view('partials/add_services', [
+                'action'  => base_url('radiologist/examination/add-services/' . (int) $examination['id']),
+                'catalog' => $serviceCatalog ?? [],
+                'what'    => 'exam',
+                'patient' => (string) ($examination['patient_name'] ?? ''),
+                'reason'  => $visitReason ?? '',
+                'locked'  => !empty($assignedTo),
+            ]) ?>
+        <?php elseif ($billState === 'unpaid' && !empty($invoice)): ?>
+            <div class="xv-alert xv-alert--warn xv-bill-alert" role="alert">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
+                <span>
+                    <strong>Unpaid: invoice <?= esc($invoice['invoice_no']) ?> · ₱<?= number_format((float) $invoice['balance'], 2) ?> due.</strong>
+                    The patient pays at the front desk. Images and the report unlock once the invoice is paid in full.
+                </span>
+            </div>
+        <?php endif; ?>
+
         <!-- ===== READING LAYOUT: image left, report right ===== -->
         <div class="xv-grid">
 
@@ -196,7 +225,7 @@
                     <?php if ($isEditable): ?>
                         <div class="xv-image-tools">
                             <?php if (!$isPaid): ?>
-                                <span class="xv-cap-note"><i class="bi bi-lock" aria-hidden="true"></i> Images can be added once the study is paid</span>
+                                <span class="xv-cap-note"><i class="bi bi-lock" aria-hidden="true"></i> <?= $billState === 'needs_services' ? 'Choose the exam first' : 'Images can be added once the study is paid' ?></span>
                             <?php elseif (!empty($assignedTo)): ?>
                                 <span class="xv-cap-note"><i class="bi bi-person-lock" aria-hidden="true"></i> Assigned to <?= esc($assignedTo) ?></span>
                             <?php else: ?>
@@ -382,14 +411,12 @@
                     <?php if ($isReleased): ?>
 
                         <div class="xv-report">
-                            <div class="xv-report-section">
-                                <h4 class="xv-report-label">Findings</h4>
-                                <div class="xv-report-body">
-                                    <?= trim($findings) !== ''
-                                        ? nl2br(esc($findings))
-                                        : '<span class="xv-muted">Not recorded.</span>' ?>
+                            <?php if (trim((string) ($examination['comparison'] ?? '')) !== ''): ?>
+                                <div class="xv-report-section">
+                                    <h4 class="xv-report-label">Comparison</h4>
+                                    <div class="xv-report-body"><?= esc($examination['comparison']) ?></div>
                                 </div>
-                            </div>
+                            <?php endif; ?>
 
                             <div class="xv-report-section">
                                 <h4 class="xv-report-label">Impression</h4>
@@ -403,7 +430,7 @@
 
                     <?php else: ?>
 
-                        <?php if (!$isPaid): ?>
+                        <?php if (!$isPaid && $billState === null): ?>
                             <div class="xv-alert xv-alert--warn xv-alert--inset" role="alert">
                                 <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                                 <span>
@@ -427,21 +454,36 @@
                               method="POST"
                               id="xvReportForm"
                               novalidate
-                              <?= !$isPaid ? 'data-unpaid="1"' : '' ?>>
+                              <?= !$isPaid ? 'data-unpaid="1"' : '' ?>
+                              <?= !empty($assignedTo) ? 'data-locked="' . esc($assignedTo, 'attr') . '"' : '' ?>>
 
                             <?= csrf_field() ?>
 
                             <div class="xv-report">
                                 <div class="xv-report-section">
-                                    <label class="xv-report-label" for="findingsInput">Findings</label>
-                                    <p class="xv-report-hint">What you observe: laterality, size, position and character of any abnormality.</p>
-                                    <textarea class="xv-textarea"
-                                              id="findingsInput"
-                                              name="findings"
-                                              rows="9"
-                                              data-required="1"
-                                              placeholder="e.g. The lungs are clear. No focal consolidation, pleural effusion or pneumothorax. Cardiac silhouette is within normal limits."><?= esc($findings) ?></textarea>
-                                    <p class="xv-field-hint" id="findingsHint" hidden>Findings cannot be empty when completing the report.</p>
+                                    <label class="xv-report-label" for="comparisonInput">Comparison</label>
+                                    <?php if (!empty($pastCount)): ?>
+                                        <p class="xv-report-hint">
+                                            The earlier study you compared with.
+                                            <a href="<?= base_url('radiologist/compare/xray/' . (int) $examination['id']) ?>">Compare with <?= (int) $pastCount ?> earlier stud<?= $pastCount === 1 ? 'y' : 'ies' ?></a>
+                                        </p>
+                                        <input type="text"
+                                               class="xv-textarea"
+                                               id="comparisonInput"
+                                               name="comparison"
+                                               maxlength="500"
+                                               value="<?= esc((string) ($examination['comparison'] ?? ''), 'attr') ?>"
+                                               placeholder="e.g. Chest PA dated Feb 15, 2026">
+                                    <?php else: ?>
+                                        <p class="xv-report-hint">This is the patient's first X-ray on file, so there is nothing to compare with.</p>
+                                        <input type="text"
+                                               class="xv-textarea"
+                                               id="comparisonInput"
+                                               name="comparison"
+                                               value="None available."
+                                               readonly
+                                               aria-readonly="true">
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="xv-report-section">
@@ -460,9 +502,9 @@
                             <footer class="xv-report-foot">
                                 <p class="xv-report-note" id="xvReportNote">
                                     <?php if ($reportComplete): ?>
-                                        Both sections are filled. You can complete this report or release it.
+                                        The impression is filled. You can complete this report or release it.
                                     <?php else: ?>
-                                        Save a draft to keep working. Completing needs both Findings and Impression.
+                                        Save a draft to keep working. Completing needs the Impression.
                                     <?php endif; ?>
                                 </p>
 
@@ -480,7 +522,7 @@
                                         Save report
                                     </button>
 
-                                    <?php if ($statusKey === 'completed'): ?>
+                                    <?php if ($statusKey === 'completed' && $isPaid && empty($assignedTo)): ?>
                                         <a data-post href="<?= base_url('radiologist/examination/release/' . (int) $examination['id']) ?>"
                                            class="xv-btn xv-btn--success"
                                            id="xvReleaseBtn"
@@ -1478,12 +1520,15 @@
        time on a report that cannot be submitted.
        ===================================================== */
     var reportForm = document.getElementById('xvReportForm');
-    if (reportForm && reportForm.dataset.unpaid === '1') {
+    if (reportForm && (reportForm.dataset.unpaid === '1' || reportForm.dataset.locked)) {
+        var lockMsg = reportForm.dataset.unpaid === '1'
+            ? 'This study has not been paid yet. Ask the receptionist to click Start first.'
+            : 'This study is assigned to ' + reportForm.dataset.locked + '. Only they can work on it.';
         reportForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            alert('This study has not been paid yet. Ask the receptionist to click Start first.');
+            alert(lockMsg);
         });
-        reportForm.querySelectorAll('textarea, button[type="submit"]').forEach(function (el) {
+        reportForm.querySelectorAll('textarea, input:not([type="hidden"]), button[type="submit"]').forEach(function (el) {
             el.disabled = true;
         });
         return;
@@ -1634,16 +1679,16 @@
     /* =====================================================
        Keep the report text across image uploads / removals.
        Those are separate forms that reload the page, so the
-       current Findings / Impression go along with them and
+       current Impression goes along with them and
        the server saves them as a draft first.
        ===================================================== */
 
-    var findingsInput       = document.getElementById('findingsInput');
     var interpretationInput = document.getElementById('interpretationInput');
+    var comparisonInput     = document.getElementById('comparisonInput');
 
     document.querySelectorAll('form.xv-upload, form.xv-thumb-form, form.xv-remove-form').forEach(function (form) {
         form.addEventListener('submit', function () {
-            [['findings', findingsInput], ['interpretation', interpretationInput]].forEach(function (pair) {
+            [['interpretation', interpretationInput], ['comparison', comparisonInput]].forEach(function (pair) {
                 if (!pair[1]) { return; }
                 var hidden = form.querySelector('input[type="hidden"][name="' + pair[0] + '"]');
                 if (!hidden) {
@@ -1893,16 +1938,15 @@
        Completeness gate for the report.
        ===================================================== */
 
-    var findingsEl = document.getElementById('findingsInput');
     var impressionEl = document.getElementById('interpretationInput');
     var completeBtn = document.getElementById('xvCompleteBtn');
     var noteEl = document.getElementById('xvReportNote');
 
-    if (!findingsEl || !impressionEl || !completeBtn) {
+    // A locked form (unpaid / assigned elsewhere) stays disabled.
+    if (!impressionEl || !completeBtn || impressionEl.disabled) {
         return;
     }
 
-    var findingsHint = document.getElementById('findingsHint');
     var impressionHint = document.getElementById('interpretationHint');
 
     function hasContent(el) {
@@ -1910,26 +1954,21 @@
     }
 
     function refresh() {
-        var okFindings = hasContent(findingsEl);
         var okImpression = hasContent(impressionEl);
-        var okBoth = okFindings && okImpression;
 
-        completeBtn.disabled = !okBoth;
+        completeBtn.disabled = !okImpression;
 
-        findingsEl.classList.toggle('is-missing', !okFindings);
         impressionEl.classList.toggle('is-missing', !okImpression);
 
-        if (findingsHint) { findingsHint.hidden = okFindings; }
         if (impressionHint) { impressionHint.hidden = okImpression; }
 
         if (noteEl) {
-            noteEl.textContent = okBoth
-                ? 'Both sections are filled. You can complete this report or release it.'
-                : 'Save draft to keep working on this report. Complete requires both Findings and Impression to be filled.';
+            noteEl.textContent = okImpression
+                ? 'The impression is filled. You can complete this report or release it.'
+                : 'Save draft to keep working on this report. Complete requires the Impression to be filled.';
         }
     }
 
-    findingsEl.addEventListener('input', refresh);
     impressionEl.addEventListener('input', refresh);
 
     refresh();

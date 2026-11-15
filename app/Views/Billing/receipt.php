@@ -290,7 +290,7 @@ $amountInWords = function ($amount) {
 
     <div class="r-totals">
         <div class="r-totals-row grand"><span>Total due</span><span>₱<?= number_format($total, 2) ?></span></div>
-        <div class="r-totals-row"><span>Cash tendered</span><span>₱<?= number_format($paid, 2) ?></span></div>
+        <div class="r-totals-row"><span>Cash tendered</span><span>₱<?= number_format($paid + $change, 2) ?></span></div>
         <?php if ($change > 0): ?>
             <div class="r-totals-row change">
                 <span>Change</span><span>₱<?= number_format($change, 2) ?></span>

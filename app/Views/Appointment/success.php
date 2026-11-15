@@ -108,6 +108,17 @@
                                     <?php foreach ($services as $s): ?><span><?= esc($s) ?></span><?php endforeach; ?>
                                 </dd>
                             </div>
+                        <?php elseif (in_array($appt['service_type'] ?? '', ['laboratory', 'xray', 'both', 'consultation'], true)): ?>
+                            <div class="wide">
+                                <dt>Tests</dt>
+                                <dd style="font-weight: 400;"><?= esc(['laboratory' => 'Laboratory', 'xray' => 'X-ray', 'both' => 'Laboratory and X-ray'][$appt['service_type']] ?? 'Not sure yet') ?>. The department chooses your tests at the clinic, and you pay for them there before they start.</dd>
+                            </div>
+                            <?php if (! empty($appt['visit_reason'])): ?>
+                                <div class="wide">
+                                    <dt>Reason for visit</dt>
+                                    <dd style="font-weight: 400;"><?= esc($appt['visit_reason']) ?></dd>
+                                </div>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if (! empty($appt['other_requests'])): ?>
                             <div class="wide">

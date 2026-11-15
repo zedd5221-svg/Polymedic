@@ -17,6 +17,8 @@
 
 $statusMeta = [
     'pending'     => ['label' => 'Pending',     'tone' => 'pending'],
+    'needs_services' => ['label' => 'Choose tests', 'tone' => 'pending'],
+    'unpaid'      => ['label' => 'Unpaid',      'tone' => 'unpaid'],
     'in_progress' => ['label' => 'In progress', 'tone' => 'progress'],
     'completed'   => ['label' => 'Completed',   'tone' => 'completed'],
     'released'    => ['label' => 'Released',    'tone' => 'released'],
@@ -103,6 +105,10 @@ $filterTabs = [
                        autocomplete="off">
                 <kbd class="dx-kbd" aria-hidden="true">/</kbd>
             </div>
+            <?= view('partials/month_filter', [
+                'id'    => 'monthRequests',
+                'dates' => array_map(static fn ($r) => $r['request_date'] ?? null, $requests),
+            ]) ?>
         </div>
 
         <div class="dx-grid-wrap" id="dxTableWrap"<?= empty($requests) ? ' hidden' : '' ?>>
@@ -180,6 +186,7 @@ $filterTabs = [
                              data-accession="<?= esc($accession, 'attr') ?>"
                              data-patient="<?= esc($patient, 'attr') ?>"
                              data-priority="<?= $isStat ? 'stat' : 'routine' ?>"
+                             data-month="<?= $createdTs ? date('Y-m', $createdTs) : '' ?>"
                              data-search="<?= esc(strtolower(implode(' ', array_filter([$patient, $accession, implode(' ', $services), $isStat ? 'stat urgent' : '']))), 'attr') ?>">
 
                         <header class="dx-card-head">
@@ -859,6 +866,7 @@ $filterTabs = [
 .dx-status--released  { --tone-bg: #E6F6F4; --tone-fg: #0E6E64; --tone-dot: #009A85; }
 .dx-status--draft     { --tone-bg: var(--pm-subtle); --tone-fg: #475467; --tone-dot: #98A2B3; }
 .dx-status--cancelled { --tone-bg: var(--pm-subtle); --tone-fg: #475467; --tone-dot: #98A2B3; }
+.dx-status--unpaid    { --tone-bg: #FEF3F2; --tone-fg: #B42318; --tone-dot: #F04438; }
 
 /* ---- row menu ---- */
 
@@ -1026,7 +1034,7 @@ if (!window.__dxTestsScroll) {
     var container = byId('dxRows');
     var cards = container ? Array.prototype.slice.call(container.querySelectorAll('.dx-card')) : [];
     var matches = cards.slice();
-    var state = { status: 'all', term: '', page: 1 };
+    var state = { status: 'all', term: '', month: '', page: 1 };
 
     var searchInput = byId('searchRequests');
 
@@ -1034,10 +1042,30 @@ if (!window.__dxTestsScroll) {
         matches = cards.filter(function (card) {
             var tags = ' ' + (card.dataset.statuses || card.dataset.status || '') + ' ';
             return (state.status === 'all' || tags.indexOf(' ' + state.status + ' ') !== -1) &&
-                   (state.term === '' || (card.dataset.search || '').indexOf(state.term) !== -1);
+                   (state.term === '' || (card.dataset.search || '').indexOf(state.term) !== -1) &&
+                   inMonth(card);
         });
+        updateTabCounts();
         if (!keepPage) { state.page = 1; }
         render();
+    }
+
+    function inMonth(card) {
+        return state.month === '' || card.dataset.month === state.month;
+    }
+
+    /* Tab counts follow the chosen month; "All months" shows the server's counts. */
+    var tabCounts = Array.prototype.slice.call(document.querySelectorAll('.dx-tab .dx-tab-count'));
+    tabCounts.forEach(function (c) { c.dataset.all = c.textContent; });
+    function updateTabCounts() {
+        tabCounts.forEach(function (c) {
+            if (state.month === '') { c.textContent = c.dataset.all; return; }
+            var key = c.closest('.dx-tab').dataset.status || 'all';
+            c.textContent = cards.filter(function (card) {
+                var tags = ' ' + (card.dataset.statuses || card.dataset.status || '') + ' ';
+                return inMonth(card) && (key === 'all' || tags.indexOf(' ' + key + ' ') !== -1);
+            }).length;
+        });
     }
 
     function render() {
@@ -1131,6 +1159,14 @@ if (!window.__dxTestsScroll) {
         });
     }
 
+    var monthSelect = byId('monthRequests');
+    if (monthSelect) {
+        monthSelect.addEventListener('change', function () {
+            state.month = monthSelect.value;
+            applyFilters();
+        });
+    }
+
     byId('dxPager').addEventListener('click', function (e) {
         var btn = e.target.closest('.dx-page');
         if (!btn || btn.disabled) { return; }
@@ -1142,6 +1178,8 @@ if (!window.__dxTestsScroll) {
     byId('dxClearFilters').addEventListener('click', function () {
         if (searchInput) { searchInput.value = ''; }
         state.term = '';
+        if (monthSelect) { monthSelect.value = ''; }
+        state.month = '';
         setStatusTab('all');
         applyFilters();
     });

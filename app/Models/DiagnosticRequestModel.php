@@ -70,7 +70,7 @@ class DiagnosticRequestModel extends Model
         'services', 'request_date', 'doctor_name', 'priority', 'status',
         'assigned_to_id', 'assigned_to_name', 'assigned_at',
         'med_tech_name', 'med_tech_id', 'remarks',
-        'radiologist_name', 'radiologist_id', 'interpretation',
+        'radiologist_name', 'radiologist_id', 'interpretation', 'comparison',
         'image_path', 'image_paths',
         'findings', 'released_at',
     ];
@@ -92,6 +92,20 @@ class DiagnosticRequestModel extends Model
 
     // Kept for code that still references the old name.
     const STATUS_PROCESSING  = 'in_progress';
+
+    // ----------------------------------------------------------------
+    // Billing state (derived, never stored in `status`)
+    // ----------------------------------------------------------------
+    // A patient who booked without choosing tests is sent to the
+    // department with no services. The med tech / radiologist adds the
+    // tests, which raises an unpaid invoice; the work stays locked until
+    // that invoice is paid in full. Every row read through this model
+    // carries `bill_state`, `invoice` and `is_paid` (see attachBilling).
+
+    /** Started, but no tests chosen yet: the department must add them. */
+    const STATE_NEEDS_SERVICES = 'needs_services';
+    /** Tests added and invoiced, invoice not paid in full yet. */
+    const STATE_UNPAID         = 'unpaid';
 
     // ----------------------------------------------------------------
     // Type constants
@@ -292,6 +306,88 @@ class DiagnosticRequestModel extends Model
             . mb_strtolower(trim((string) ($row['gender'] ?? '')));
     }
 
+    // ================================================================
+    // RESULT HISTORY (comparison pages)
+    // ================================================================
+
+    /**
+     * Earlier requests of one type for this patient that hold a result,
+     * newest first. Matched on the patient code, or on name + sex for
+     * rows without one (age changes between visits, so it is ignored).
+     */
+    public function patientHistory(array $row, string $type): array
+    {
+        $code   = trim((string) ($row['patient_code'] ?? ''));
+        $hasCode = $code !== '' && strtoupper($code) !== 'N/A';
+
+        $builder = $this->db->table($this->table)
+            ->where('type', $type)
+            ->where('id !=', (int) $row['id'])
+            ->where('status !=', self::STATUS_CANCELLED)
+            ->groupStart()
+                ->groupStart()
+                    ->where('patient_name', (string) $row['patient_name'])
+                    ->where('gender', $row['gender'] ?? null);
+        if ($hasCode) {
+            $builder->groupStart()
+                        ->where('patient_code', null)
+                        ->orWhere('patient_code', '')
+                        ->orWhere('patient_code', 'N/A')
+                        ->orWhere('patient_code', $code)
+                    ->groupEnd();
+        }
+        $builder->groupEnd();
+        if ($hasCode) {
+            $builder->orWhere('patient_code', $code);
+        }
+
+        $rows = $builder->groupEnd()
+            ->orderBy('request_date', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->get()->getResultArray();
+
+        $withResult = array_flip($this->idsWithResult(array_column($rows, 'id'), $type));
+
+        return array_values(array_filter($rows, static fn ($r) => isset($withResult[(int) $r['id']])));
+    }
+
+    /**
+     * Which of these requests hold a result: lab rows with a typed value,
+     * or an X-ray study with a report or an image.
+     *
+     * @param int[] $ids
+     * @return int[]
+     */
+    public function idsWithResult(array $ids, string $type): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if ($ids === []) {
+            return [];
+        }
+
+        if ($type === self::TYPE_LAB) {
+            $rows = $this->db->table('lab_results')
+                ->distinct()
+                ->select('lab_request_id AS id')
+                ->whereIn('lab_request_id', $ids)
+                ->where("TRIM(COALESCE(result, '')) !=", '')
+                ->get()->getResultArray();
+        } else {
+            $rows = $this->db->table($this->table)
+                ->select('id')
+                ->whereIn('id', $ids)
+                ->groupStart()
+                    ->where("TRIM(COALESCE(interpretation, '')) !=", '')
+                    ->orWhere("TRIM(COALESCE(findings, '')) !=", '')
+                    ->orWhere("COALESCE(image_path, '') !=", '')
+                    ->orWhere("COALESCE(image_paths, '') NOT IN ('', '[]')", null, false)
+                ->groupEnd()
+                ->get()->getResultArray();
+        }
+
+        return array_map(static fn ($r) => (int) $r['id'], $rows);
+    }
+
     /** Another active request (any type) for the same patient, if any. */
     public function activeRequestForPatient(array $row): ?array
     {
@@ -362,13 +458,21 @@ class DiagnosticRequestModel extends Model
         $role     = $isXray ? 'radiologist' : 'med tech';
         $dept   = $isXray ? 'X-ray' : 'lab';
 
+        $billState = $row['bill_state'] ?? null;
+        $invoice   = $row['invoice'] ?? null;
+        $noTests   = trim((string) ($row['services'] ?? '')) === '';
+
         $stage = $status;
-        if ($status === self::STATUS_IN_PROGRESS && self::isUntouched(['type' => $type, 'status' => $status] + $row)) {
+        if ($status === self::STATUS_IN_PROGRESS && $billState !== null) {
+            $stage = $billState;
+        } elseif ($status === self::STATUS_IN_PROGRESS && self::isUntouched(['type' => $type, 'status' => $status] + $row)) {
             $stage = 'queued';
         }
 
         $labels = [
             'pending'     => ['Pending', 'pending'],
+            self::STATE_NEEDS_SERVICES => ['Choosing tests', 'queued'],
+            self::STATE_UNPAID         => ['Unpaid', 'unpaid'],
             'queued'      => ['Waiting for ' . $dept, 'queued'],
             'in_progress' => [$isXray ? 'In reading' : 'In progress', 'progress'],
             'draft'       => ['Draft', 'draft'],
@@ -377,16 +481,26 @@ class DiagnosticRequestModel extends Model
             'cancelled'   => ['Cancelled', 'cancelled'],
         ];
 
-        $tags   = $stage === self::STATUS_DRAFT ? [self::STATUS_IN_PROGRESS, self::STATUS_DRAFT] : [$stage];
+        // Filters/counts: the two billing stages sit with "waiting" (queued).
+        $tags = match ($stage) {
+            self::STATUS_DRAFT => [self::STATUS_IN_PROGRESS, self::STATUS_DRAFT],
+            self::STATE_NEEDS_SERVICES, self::STATE_UNPAID => ['queued'],
+            default => [$stage],
+        };
         $badges = [];
-        foreach ($tags as $t) {
+        foreach ($stage === self::STATUS_DRAFT ? $tags : [$stage] as $t) {
             [$label, $tone] = $labels[$t] ?? [ucfirst(str_replace('_', ' ', $t)), 'pending'];
             $badges[] = ['key' => $t, 'label' => $label, 'tone' => $tone];
         }
 
-        $by = $staff !== '' ? $staff : 'the ' . $role;
+        $by     = $staff !== '' ? $staff : 'the ' . $role;
+        $amount = $invoice ? '₱' . number_format((float) $invoice['balance'], 2) : '';
         [$short, $note] = match ($stage) {
-            'pending'     => ['Not started', 'Not started yet. Start it to record the payment and send it to the ' . $dept . '.'],
+            'pending'     => $noTests
+                ? ['Not started · tests not chosen', 'The patient was not sure which test they need. Start it to send them to the ' . $dept . ' without charging; the ' . $role . ' will choose the tests and bill them.']
+                : ['Not started', 'Not started yet. Start it to record the payment and send it to the ' . $dept . '.'],
+            self::STATE_NEEDS_SERVICES => ['Choosing tests · ' . $by, 'Sent to ' . $by . ', who will choose the tests. An unpaid invoice is created when they do.'],
+            self::STATE_UNPAID => ['Unpaid · ' . ($invoice['invoice_no'] ?? ''), 'Tests added by ' . $by . '. The patient must pay invoice ' . ($invoice['invoice_no'] ?? '') . ' (' . $amount . ' due) at the counter before the ' . ($isXray ? 'exam' : 'tests') . ' can start.'],
             'queued'      => $assignee !== ''
                 ? ['Assigned · ' . $assignee, 'Paid and assigned to ' . $assignee . ', who has not started on it yet.']
                 : ['Waiting for ' . $role, 'Paid and sent. No ' . $role . ' has started on it yet.'],
@@ -415,19 +529,93 @@ class DiagnosticRequestModel extends Model
      */
     public static function statusTags(string $status): array
     {
-        return $status === self::STATUS_DRAFT
-            ? [self::STATUS_IN_PROGRESS, self::STATUS_DRAFT]
-            : [$status];
+        return match ($status) {
+            self::STATUS_DRAFT => [self::STATUS_IN_PROGRESS, self::STATUS_DRAFT],
+            // Not workable yet, so they sit under "Pending" in the department.
+            self::STATE_NEEDS_SERVICES, self::STATE_UNPAID => [self::STATUS_PENDING, $status],
+            default => [$status],
+        };
     }
 
-    /** Replace each row's status with the department view (keeps the stored one in db_status). */
-    public static function withDepartmentStatus(array $rows): array
+    /**
+     * Replace each row's status with the department view (keeps the stored
+     * one in db_status). With $billing, a started request that still needs
+     * tests or payment shows that instead ('needs_services' / 'unpaid');
+     * reports leave it off so their status buckets stay the stored ones.
+     */
+    public static function withDepartmentStatus(array $rows, bool $billing = false): array
     {
         foreach ($rows as &$row) {
             $row['db_status'] = $row['status'] ?? null;
-            $row['status']    = self::departmentStatus($row);
+            $row['status']    = $billing && $row['db_status'] === self::STATUS_IN_PROGRESS && !empty($row['bill_state'])
+                ? $row['bill_state']
+                : self::departmentStatus($row);
         }
         unset($row);
+        return $rows;
+    }
+
+    /**
+     * Payment gate for every department write. A request is paid when it
+     * has tests and either its invoice is paid in full or the front desk
+     * recorded the payment at Start (a payments row with no invoice).
+     */
+    public static function isPaid(int $id, string $type): bool
+    {
+        $row = (new self())->where('id', $id)->where('type', $type)->first();
+        return !empty($row['is_paid']);
+    }
+
+    /**
+     * Add bill_state / invoice / is_paid to rows in two queries.
+     * The latest non-void invoice linked to the request is the one that
+     * counts; Start payments are payments rows without an invoice_id.
+     */
+    protected function attachBilling(array $rows): array
+    {
+        $ids = array_values(array_filter(array_map(static fn ($r) => (int) ($r['id'] ?? 0), $rows)));
+        if ($ids === []) {
+            return $rows;
+        }
+
+        $invoices = [];
+        foreach ($this->db->table('invoices')
+            ->select('id, invoice_no, request_id, request_type, status, total, balance')
+            ->whereIn('request_id', $ids)
+            ->where('status !=', 'void')
+            ->orderBy('id', 'ASC')
+            ->get()->getResultArray() as $inv) {
+            $invoices[$inv['request_type'] . ':' . $inv['request_id']] = $inv;
+        }
+
+        $startPaid = [];
+        foreach ($this->db->table('payments')
+            ->select('request_id, request_type')
+            ->whereIn('request_id', $ids)
+            ->where('invoice_id', null)
+            ->get()->getResultArray() as $p) {
+            $startPaid[$p['request_type'] . ':' . $p['request_id']] = true;
+        }
+
+        foreach ($rows as &$row) {
+            if (!is_array($row) || empty($row['id'])) {
+                continue;
+            }
+            $key      = ($row['type'] ?? '') . ':' . (int) $row['id'];
+            $invoice  = $invoices[$key] ?? null;
+            $hasTests = trim((string) ($row['services'] ?? '')) !== '';
+            // The latest invoice decides once there is one, so tests added
+            // after a Start payment stay locked until their invoice is paid.
+            $paid     = $hasTests && ($invoice !== null ? $invoice['status'] === 'paid' : isset($startPaid[$key]));
+
+            $row['invoice']    = $invoice;
+            $row['is_paid']    = $paid;
+            $row['bill_state'] = !$hasTests
+                ? self::STATE_NEEDS_SERVICES
+                : ($invoice !== null && !$paid ? self::STATE_UNPAID : null);
+        }
+        unset($row);
+
         return $rows;
     }
 
@@ -447,6 +635,12 @@ class DiagnosticRequestModel extends Model
         if (!is_array($row)) {
             return $row;
         }
+        return $this->attachBilling([$this->aliasRow($row)])[0];
+    }
+
+    /** The legacy column aliases for one row (no queries). */
+    protected function aliasRow(array $row): array
+    {
 
         $type     = (string) ($row['type'] ?? '');
         $services = $row['services']     ?? null;
@@ -488,7 +682,10 @@ class DiagnosticRequestModel extends Model
         if (!is_array($rows)) {
             return [];
         }
-        return array_map([$this, 'decorateRow'], $rows);
+        return $this->attachBilling(array_map(
+            fn ($r) => is_array($r) ? $this->aliasRow($r) : $r,
+            $rows
+        ));
     }
 
     // ================================================================

@@ -98,6 +98,12 @@
                        autocomplete="off">
             </div>
 
+            <?= view('partials/month_filter', [
+                'id'    => 'filterMonth',
+                'class' => 'pt-select',
+                'dates' => array_map(static fn ($p) => $p['visit_months'] ?? [], $patients),
+            ]) ?>
+
             <label class="visually-hidden" for="filterStatus">Status</label>
             <select class="pt-select" id="filterStatus">
                 <option value="">All status</option>
@@ -150,6 +156,7 @@
                                 data-patient-row
                                 data-source="<?= esc($source, 'attr') ?>"
                                 data-status="<?= $isActive ? 'active' : 'inactive' ?>"
+                                data-months="<?= esc(implode(' ', $patient['visit_months'] ?? []), 'attr') ?>"
                                 data-name="<?= esc(strtolower($name), 'attr') ?>"
                                 data-age="<?= esc((string) (int) ($patient['age'] ?? 0), 'attr') ?>"
                                 data-created="<?= $patient['created_at'] ? esc(date('Y-m-d H:i:s', strtotime($patient['created_at'])), 'attr') : '' ?>">
@@ -882,7 +889,8 @@
     var serverTotal  = <?= (int) ($total ?? 0) ?>;
 
     var filteredRows = allRows.slice();
-    var state = { source: 'all', status: '', term: '', page: 1 };
+    var state = { source: 'all', status: '', month: '', term: '', page: 1 };
+    var filterMonth = document.getElementById('filterMonth');
 
     function getTotalPages() {
         return Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
@@ -897,6 +905,10 @@
                 return false;
             }
             if (state.status && (row.dataset.status || '') !== state.status) {
+                return false;
+            }
+            // Seen in the chosen month (a patient can have visits in several).
+            if (state.month && (' ' + (row.dataset.months || '') + ' ').indexOf(' ' + state.month + ' ') === -1) {
                 return false;
             }
             return true;
@@ -1082,6 +1094,13 @@
         });
     }
 
+    if (filterMonth) {
+        filterMonth.addEventListener('change', function () {
+            state.month = filterMonth.value;
+            applyFilters();
+        });
+    }
+
     if (sortSelect) {
         sortSelect.addEventListener('change', applySort);
     }
@@ -1090,8 +1109,10 @@
         clearBtn.addEventListener('click', function () {
             if (searchInput)  { searchInput.value = ''; }
             if (filterStatus) { filterStatus.value = ''; }
+            if (filterMonth)  { filterMonth.value = ''; }
             state.term = '';
             state.status = '';
+            state.month = '';
             state.source = 'all';
 
             tabs.forEach(function (t) {

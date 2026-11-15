@@ -831,7 +831,7 @@
             +'<div class="r-totals">'
                 +(itemised?'<div class="r-total-row"><span>Subtotal</span><span>'+peso(subtotal)+'</span></div>':'')
                 +'<div class="r-total-row is-grand"><span>Total due</span><span>'+peso(data.total)+'</span></div>'
-                +'<div class="r-total-row"><span>Cash tendered</span><span>'+peso(data.paid)+'</span></div>'
+                +'<div class="r-total-row"><span>Cash tendered</span><span>'+peso(Number(data.paid)+Number(data.change||0))+'</span></div>'
                 +(Number(data.change)>0?'<div class="r-total-row is-change"><span>Change</span><span>'+peso(data.change)+'</span></div>':'')
             +'</div>'
             +'<div class="r-words"><span>Amount in words</span>'+escapeHtml(amountInWords(data.total))+'</div>'

@@ -73,7 +73,8 @@ foreach ($appointmentList as $appt) {
         'sex'       => (string) ($appt['gender'] ?? ''),
         'type'      => (!empty($labList) && !empty($xrayList))
                         ? 'Both'
-                        : (!empty($xrayList) ? 'X-Ray' : (!empty($labList) ? 'Laboratory' : '')),
+                        : (!empty($xrayList) ? 'X-Ray' : (!empty($labList) ? 'Laboratory'
+                            : (['laboratory' => 'Laboratory', 'lab' => 'Laboratory', 'xray' => 'X-Ray', 'both' => 'Both', 'consultation' => 'Not sure yet'][strtolower((string) ($appt['service_type'] ?? ''))] ?? ''))),
         'status'    => ucfirst($slug($appt['status'] ?? '', 'pending')),
         'services'  => implode('; ', $services),
         'phone'     => (string) ($appt['phone'] ?? ''),
@@ -139,6 +140,15 @@ foreach ($appointmentList as $appt) {
                        autocomplete="off">
                 <kbd class="dx-kbd" aria-hidden="true">/</kbd>
             </div>
+            <?= view('partials/month_filter', [
+                'id'    => 'monthAppointments',
+                'dates' => array_map(static fn ($a) => $a['appointment_date'] ?? null, $appointmentList),
+            ]) ?>
+            <?= view('partials/slot_filter', [
+                'id'    => 'slotAppointments',
+                'slots' => $slotTimes ?? [],
+                'times' => array_map(static fn ($a) => $a['appointment_time'] ?? null, $appointmentList),
+            ]) ?>
         </div>
 
         <div class="dx-grid-wrap" id="dxTableWrap"<?= empty($appointmentList) ? ' hidden' : '' ?>>
@@ -187,6 +197,7 @@ foreach ($appointmentList as $appt) {
                     $xrayList = is_array($xrayList) ? array_values(array_filter(array_map('trim', array_map('strval', $xrayList)))) : [];
 
                     $allServices = array_merge($labList, $xrayList);
+                    $testsTbd    = false;
 
                     if (!empty($labList) && !empty($xrayList)) {
                         $kindLabel = 'Both';
@@ -197,6 +208,11 @@ foreach ($appointmentList as $appt) {
                     } elseif (!empty($labList)) {
                         $kindLabel = 'Laboratory';
                         $kindSlug  = 'lab';
+                    } elseif (isset(['laboratory' => 'Laboratory', 'lab' => 'Laboratory', 'xray' => 'X-Ray', 'both' => 'Both', 'consultation' => 'Not sure yet'][$bookedType = strtolower((string) ($appt['service_type'] ?? ''))])) {
+                        // Booked a department without choosing tests; it chooses them.
+                        $kindLabel = ['laboratory' => 'Laboratory', 'lab' => 'Laboratory', 'xray' => 'X-Ray', 'both' => 'Both', 'consultation' => 'Not sure yet'][$bookedType];
+                        $kindSlug  = ['xray' => 'xray', 'both' => 'both'][$bookedType] ?? 'lab';
+                        $testsTbd  = true;
                     } else {
                         $kindLabel = 'Unspecified';
                         $kindSlug  = 'lab';
@@ -218,6 +234,8 @@ foreach ($appointmentList as $appt) {
                              data-status="<?= esc($status, 'attr') ?>"
                              data-reference="<?= esc($reference, 'attr') ?>"
                              data-patient="<?= esc($patient, 'attr') ?>"
+                             data-month="<?= $dateTs ? date('Y-m', $dateTs) : '' ?>"
+                             data-slot="<?= $timeTs ? date('H:i', $timeTs) : '' ?>"
                              data-search="<?= esc($search, 'attr') ?>">
 
                         <div class="dx-c dx-c--patient">
@@ -261,7 +279,7 @@ foreach ($appointmentList as $appt) {
                                     <?= esc(implode(', ', $shown)) ?><?php if ($extra > 0): ?> <span class="dx-svc-more">+<?= $extra ?></span><?php endif; ?>
                                 </span>
                             <?php else: ?>
-                                <span class="dx-svc dx-muted">No services listed</span>
+                                <span class="dx-svc dx-muted"><?= !empty($testsTbd) ? 'Tests to be chosen by the department' : 'No services listed' ?></span>
                             <?php endif; ?>
                         </div>
 
@@ -1405,17 +1423,38 @@ foreach ($appointmentList as $appt) {
     var container = byId('dxRows');
     var cards = container ? Array.prototype.slice.call(container.querySelectorAll('.dx-card')) : [];
     var matches = cards.slice();
-    var state = { status: 'all', term: '', page: 1 };
+    var state = { status: 'all', term: '', month: '', slot: '', page: 1 };
 
     var searchInput = byId('searchAppointments');
 
     function applyFilters(keepPage) {
         matches = cards.filter(function (card) {
             return (state.status === 'all' || card.dataset.status === state.status) &&
-                   (state.term === '' || (card.dataset.search || '').indexOf(state.term) !== -1);
+                   (state.term === '' || (card.dataset.search || '').indexOf(state.term) !== -1) &&
+                   inPeriod(card);
         });
+        updateTabCounts();
         if (!keepPage) { state.page = 1; }
         render();
+    }
+
+    function inPeriod(card) {
+        return (state.month === '' || card.dataset.month === state.month) &&
+               (state.slot === ''  || card.dataset.slot === state.slot);
+    }
+
+    /* Tab counts follow the chosen month / slot; with neither, the server's counts. */
+    var tabCounts = Array.prototype.slice.call(document.querySelectorAll('.dx-tab .dx-tab-count'));
+    tabCounts.forEach(function (c) { c.dataset.all = c.textContent; });
+    function updateTabCounts() {
+        var narrowed = state.month !== '' || state.slot !== '';
+        tabCounts.forEach(function (c) {
+            if (!narrowed) { c.textContent = c.dataset.all; return; }
+            var key = c.closest('.dx-tab').dataset.status || 'all';
+            c.textContent = cards.filter(function (card) {
+                return inPeriod(card) && (key === 'all' || card.dataset.status === key);
+            }).length;
+        });
     }
 
     function render() {
@@ -1517,9 +1556,22 @@ foreach ($appointmentList as $appt) {
         byId('dxTableWrap').scrollIntoView({ block: 'nearest' });
     });
 
+    [['monthAppointments', 'month'], ['slotAppointments', 'slot']].forEach(function (pair) {
+        var sel = byId(pair[0]);
+        if (!sel) { return; }
+        sel.addEventListener('change', function () {
+            state[pair[1]] = sel.value;
+            applyFilters();
+        });
+    });
+
     byId('dxClearFilters').addEventListener('click', function () {
         if (searchInput) { searchInput.value = ''; }
         state.term = '';
+        state.month = '';
+        state.slot = '';
+        if (byId('monthAppointments')) { byId('monthAppointments').value = ''; }
+        if (byId('slotAppointments'))  { byId('slotAppointments').value = ''; }
         setStatusTab('all');
         applyFilters();
     });

@@ -17,6 +17,9 @@ class Clinic extends BaseConfig
     public string $email   = 'info@polymedic.ph';
     public string $tin     = '000-000-000-000';
 
+    /** Added to every visit, on top of the tests (booking form + price list). */
+    public float $consultationFee = 500.00;
+
     public function toArray(): array
     {
         return [

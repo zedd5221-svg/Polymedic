@@ -16,16 +16,23 @@ class Appointment extends BaseController
     {
         // Plain-language definitions (Admin > Services > Description),
         // keyed by service name, for the "What is this?" panels.
+        // Price list dialog: active services by department, A–Z.
         $serviceInfo = [];
+        $priceList   = ['lab' => [], 'xray' => []];
         foreach ((new ServiceModel())->getActiveServices() as $s) {
             $desc = trim((string) ($s['description'] ?? ''));
             if ($desc !== '') {
                 $serviceInfo[(string) $s['service_name']] = $desc;
             }
+            $dept = ['laboratory' => 'lab', 'xray' => 'xray'][$s['category'] ?? ''] ?? null;
+            if ($dept !== null) {
+                $priceList[$dept][] = ['name' => (string) $s['service_name'], 'charge' => (float) $s['charge']];
+            }
         }
 
         return view('Appointment/index', [
             'serviceInfo' => $serviceInfo,
+            'priceList'   => $priceList,
             'account'     => PatientAccount::current(),   // signed-in patient, or null
         ]);
     }
@@ -102,25 +109,38 @@ class Appointment extends BaseController
             'age'              => 'required|is_natural_no_zero|less_than_equal_to[130]',
             'gender'           => 'required|in_list[Male,Female,Other]',
             'other_requests'   => 'permit_empty|max_length[1000]',
+            'visit_reason'     => 'permit_empty|max_length[500]',
         ];
 
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $labServices  = $this->cleanServices($this->request->getPost('lab_services'));
-        $xrayServices = $this->cleanServices($this->request->getPost('xray_services'));
+        // "Not sure which test" books a visit with no services; staff
+        // choose the tests on the day.
+        $unsure      = $this->request->getPost('unsure') === '1';
+        $visitReason = $unsure ? trim((string) $this->request->getPost('visit_reason')) : '';
+        $unsureDept  = (string) $this->request->getPost('unsure_dept');
 
-        if ($labServices === [] && $xrayServices === []) {
+        if ($unsure && !in_array($unsureDept, ['laboratory', 'xray', 'both'], true)) {
             return redirect()->back()->withInput()
-                ->with('error', 'Please select at least one laboratory or X-ray service.');
+                ->with('error', 'Choose which department you need: Laboratory, X-ray or Both.');
+        }
+
+        $labServices  = $unsure ? [] : $this->cleanServices($this->request->getPost('lab_services'));
+        $xrayServices = $unsure ? [] : $this->cleanServices($this->request->getPost('xray_services'));
+
+        if (!$unsure && $labServices === [] && $xrayServices === []) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Please select at least one laboratory or X-ray service, or choose "I\'m not sure".');
         }
 
         // The slot capacity is per department, so the type must follow
         // what was actually selected (the form does not post it).
-        $serviceType = $labServices !== [] && $xrayServices !== []
+        // Not sure of the test: the chosen department, with no services.
+        $serviceType = $unsure ? $unsureDept : ($labServices !== [] && $xrayServices !== []
             ? 'both'
-            : ($xrayServices !== [] ? 'xray' : 'laboratory');
+            : ($xrayServices !== [] ? 'xray' : 'laboratory'));
 
         $date = (string) $this->request->getPost('appointment_date');
         $time = (string) $this->request->getPost('appointment_time');
@@ -170,6 +190,7 @@ class Appointment extends BaseController
                 'lab_services'     => $labServices !== [] ? json_encode($labServices) : null,
                 'xray_services'    => $xrayServices !== [] ? json_encode($xrayServices) : null,
                 'other_requests'   => trim((string) $this->request->getPost('other_requests')) ?: null,
+                'visit_reason'     => $visitReason !== '' ? $visitReason : null,
                 'status'           => 'pending',
                 'is_override'      => 0,
                 'patient_account_id' => (int) $account['id'],
@@ -322,10 +343,62 @@ class Appointment extends BaseController
             ]);
         }
 
+        return $this->response->setJSON([
+            'ok'      => true,
+            'working' => true,
+            'date'    => $date,
+            'type'    => $type,
+            'slots'   => $this->mergedSlots($availability, $date, $type),
+        ]);
+    }
+
+    /**
+     * Working days in a month with no bookable time left for this
+     * service type, so the calendar can mark them before they are
+     * opened. Uses the same slot logic as slots(), so the two agree.
+     */
+    public function fullDays()
+    {
+        $month = (string) $this->request->getGet('month');
+        $type  = (string) ($this->request->getGet('type') ?? 'laboratory');
+
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            return $this->response
+                ->setStatusCode(400)
+                ->setJSON(['ok' => false, 'error' => 'Invalid month.']);
+        }
+
+        $availability = new AvailabilityModel();
+        $today        = date('Y-m-d');
+        $full         = [];
+
+        for ($day = 1, $days = (int) date('t', strtotime($month . '-01')); $day <= $days; $day++) {
+            $date = $month . '-' . str_pad((string) $day, 2, '0', STR_PAD_LEFT);
+            if ($date < $today || !$availability->isWithinHorizon($date) || !$availability->isWorkingDay($date)) {
+                continue;
+            }
+            if (!in_array(true, array_column($this->mergedSlots($availability, $date, $type), 'available'), true)) {
+                $full[] = $date;
+            }
+        }
+
+        return $this->response->setJSON([
+            'ok'    => true,
+            'month' => $month,
+            'type'  => $type,
+            'full'  => $full,
+        ]);
+    }
+
+    /**
+     * One day's slots for a service type. A 'both' booking needs a lab
+     * AND an x-ray slot, so a time is only available when every
+     * department it uses has room.
+     */
+    private function mergedSlots(AvailabilityModel $availability, string $date, string $type): array
+    {
         $depts = $availability->departmentsFor($type);
 
-        // Merge the lab/xray timelines for 'both' so the picker only
-        // offers times where BOTH departments have a free slot.
         $perDept = [];
         foreach ($depts as $d) {
             $perDept[$d] = $availability->slotsFor($date, $d);
@@ -356,12 +429,6 @@ class Appointment extends BaseController
             ];
         }
 
-        return $this->response->setJSON([
-            'ok'      => true,
-            'working' => true,
-            'date'    => $date,
-            'type'    => $type,
-            'slots'   => $merged,
-        ]);
+        return $merged;
     }
 }

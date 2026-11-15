@@ -145,6 +145,7 @@ $routes->group('radiologist', ['filter' => 'auth:radiologist'], function ($route
     $routes->post('examination/save/(:num)', 'Radiologist::saveFindings/$1');
     $routes->post('examination/save-draft/(:num)', 'Radiologist::saveDraft/$1');
     $routes->post('examination/release/(:num)', 'Radiologist::releaseResult/$1');
+    $routes->post('examination/add-services/(:num)', 'Radiologist::addServices/$1');
     $routes->get('examination/print/(:num)', 'Radiologist::printResult/$1');
 
     // Patient transfers (radiologist to radiologist)
@@ -177,6 +178,7 @@ $routes->group('medtech', ['filter' => 'auth:med_tech'], function ($routes) {
     $routes->post('request/save-findings/(:num)', 'MedTech::saveFindings/$1');
     $routes->post('request/release/(:num)', 'MedTech::releaseResult/$1');
     $routes->post('request/release-directly/(:num)', 'MedTech::releaseDirectly/$1');
+    $routes->post('request/add-services/(:num)', 'MedTech::addServices/$1');
     $routes->get('request/print/(:num)', 'MedTech::printResult/$1');
     $routes->get('template/(:any)', 'MedTech::getTemplate/$1');
 
@@ -227,6 +229,7 @@ $routes->get('appointment/my',                 'PatientAccount::appointments');
 
 // Public slots endpoint (used by the booking wizard).
 $routes->get('appointment/slots', 'Appointment::slots');
+$routes->get('appointment/full-days', 'Appointment::fullDays');
 
 // Admin — availability management.
 $routes->group('admin', ['filter' => 'auth:admin'], function ($routes) {
@@ -304,6 +307,10 @@ foreach ([
         $routes->post('profile/password',       'Profile::password');
         $routes->post('profile/avatar',         'Profile::avatar');
         $routes->post('profile/avatar/remove',  'Profile::removeAvatar');
+
+        // Result comparison. The controller keeps each department to its own type.
+        $routes->get('compare/(lab|xray)',        'Compare::index/$1');
+        $routes->get('compare/(lab|xray)/(:num)', 'Compare::view/$1/$2');
     });
 }
 

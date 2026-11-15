@@ -25,9 +25,13 @@ class AvailabilityModel extends Model
     /** Appointment statuses that DO count against capacity. */
     private const ACTIVE_STATUSES = ['pending', 'approved', 'completed', 'late'];
 
-    /** service_type values that consume a slot in each department. */
+    /**
+     * service_type values that consume a slot in each department.
+     * 'consultation' (patient not sure which test) is seen at the lab
+     * desk first, so it takes a lab slot.
+     */
     private const DEPARTMENT_SERVICE_TYPES = [
-        'lab'  => ['laboratory', 'lab', 'both'],
+        'lab'  => ['laboratory', 'lab', 'both', 'consultation'],
         'xray' => ['xray', 'both'],
     ];
 
@@ -114,7 +118,7 @@ class AvailabilityModel extends Model
         $type = strtolower(trim($serviceType));
         if ($type === 'both')   { return ['lab', 'xray']; }
         if ($type === 'xray')   { return ['xray']; }
-        return ['lab']; // default = laboratory
+        return ['lab']; // default = laboratory (also 'consultation')
     }
 
     /**
@@ -166,11 +170,11 @@ class AvailabilityModel extends Model
         $bookings = $this->bookingsByTime($date, $department);
         $isToday  = $date === date('Y-m-d');
         $now      = date('H:i');
+        $capacity = $this->settings->slotCapacity();
         $result   = [];
 
         foreach ($times as $time) {
             $overrideRow = $override[$time] ?? null;
-            $capacity    = $overrideRow ? (int) $overrideRow['capacity'] : 1;
             $blocked     = $overrideRow ? ((int) $overrideRow['is_blocked'] === 1) : false;
             $reason      = $overrideRow['blocked_reason'] ?? null;
             $booked      = $bookings[$time] ?? 0;
@@ -229,11 +233,12 @@ class AvailabilityModel extends Model
         }
 
 
-        $depts = $this->departmentsFor($serviceType);
+        // Capacity is one clinic-wide setting; override rows only block.
+        $capacity = $this->settings->slotCapacity();
+        $depts    = $this->departmentsFor($serviceType);
         foreach ($depts as $dept) {
-            $row = $this->slotOverride($date, $time, $dept);
-            $capacity = $row ? (int) $row['capacity'] : 1;
-            $blocked  = $row ? ((int) $row['is_blocked'] === 1) : false;
+            $row     = $this->slotOverride($date, $time, $dept);
+            $blocked = $row ? ((int) $row['is_blocked'] === 1) : false;
 
             if ($blocked) {
                 return false;
@@ -273,7 +278,7 @@ class AvailabilityModel extends Model
             'slot_date'      => $date,
             'slot_time'      => $time,
             'department'     => $department,
-            'capacity'       => 1,
+            'capacity'       => $this->settings->slotCapacity(),
             'is_blocked'     => 1,
             'blocked_reason' => $reason,
         ]);
@@ -305,7 +310,7 @@ class AvailabilityModel extends Model
         $out     = [];
         $holiday = $this->settings->holidays();
         $times   = $this->generateSlotTimes();
-        $slotN   = count($times);
+        $slotN   = count($times) * $this->settings->slotCapacity();
 
         for ($i = 0; $i < $days; $i++) {
             $date = date('Y-m-d', strtotime('+' . $i . ' days'));

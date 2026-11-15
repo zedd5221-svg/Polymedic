@@ -40,7 +40,7 @@ if (!empty($service_labels) && !empty($service_counts)
 } else {
     foreach ($appointments as $appt) {
         $svc = trim((string) ($appt['service_type'] ?? ''));
-        $svc = $svc !== '' ? ucfirst(strtolower($svc)) : 'Unspecified';
+        $svc = strtolower($svc) === 'consultation' ? 'Not sure yet' : ($svc !== '' ? ucfirst(strtolower($svc)) : 'Unspecified');
         $serviceCounts[$svc] = ($serviceCounts[$svc] ?? 0) + 1;
     }
 }

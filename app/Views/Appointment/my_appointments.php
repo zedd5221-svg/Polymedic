@@ -124,7 +124,7 @@ $servicesOf = static function (array $a): array {
                                 </div>
                                 <div class="ma-body">
                                     <p class="ma-when"><?= esc(date('l, F j, Y', $when)) ?> · <?= esc(date('g:i A', $when)) ?></p>
-                                    <p class="ma-svcs"><?= $svcs ? esc(implode(', ', $svcs)) : 'Services not listed' ?></p>
+                                    <p class="ma-svcs"><?= $svcs ? esc(implode(', ', $svcs)) : (in_array($a['service_type'] ?? '', ['laboratory', 'xray', 'both', 'consultation'], true) ? 'Tests to be chosen at the clinic' : 'Services not listed') ?></p>
                                     <p class="ma-ref">Ref. <?= esc($a['reference_number']) ?> · <?= esc($st[2]) ?></p>
                                 </div>
                                 <span class="ma-chip <?= esc($st[1], 'attr') ?>"><?= esc($st[0]) ?></span>

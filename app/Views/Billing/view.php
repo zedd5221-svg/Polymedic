@@ -194,6 +194,7 @@ $requestStatus = is_array($request) ? (string) ($request['status'] ?? '') : '';
                                         · ref <span class="inv-mono"><?= esc($p['reference_no']) ?></span>
                                     <?php endif; ?>
                                     <?php if ((float) ($p['change_amount'] ?? 0) > 0): ?>
+                                        · tendered <?= esc($peso((float) $p['amount_paid'] + (float) $p['change_amount'])) ?>
                                         · change <?= esc($peso((float) $p['change_amount'])) ?>
                                     <?php endif; ?>
                                 </p>

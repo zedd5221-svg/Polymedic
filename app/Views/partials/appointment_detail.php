@@ -61,7 +61,13 @@
     $sourceText = ['online' => 'Online', 'walkin' => 'Walk-in', 'override' => 'Front-desk booking'][$sourceKey];
 
     $serviceType = strtolower((string) ($appointment['service_type'] ?? ''));
-    $serviceText = ['laboratory' => 'Laboratory', 'lab' => 'Laboratory', 'xray' => 'X-Ray', 'both' => 'Laboratory + X-Ray'][$serviceType] ?? '';
+    $serviceText = ['laboratory' => 'Laboratory', 'lab' => 'Laboratory', 'xray' => 'X-Ray', 'both' => 'Laboratory + X-Ray', 'consultation' => 'Not sure yet'][$serviceType] ?? '';
+    // Booked a department without choosing tests: the department chooses them.
+    $isUnsure    = !$isPatientView && $serviceTotal === 0 && $serviceText !== '';
+    if ($isUnsure && $serviceType !== 'consultation') {
+        $serviceText .= ' · tests not chosen';
+    }
+    $visitReason = trim((string) ($appointment['visit_reason'] ?? ''));
 
     $patientCode = $isPatientView
         ? (string) ($appointment['reference_number'] ?? '')
@@ -124,6 +130,13 @@
                         <?php elseif ($statusKey === 'approved'): ?>
                             <a data-post href="<?= base_url($base . '/appointment/cancel/' . $id) ?>" class="av-btn av-btn--quiet"
                                onclick="return confirm('Cancel this appointment?')">Cancel</a>
+                            <?php if (!empty($missingRequests)): ?>
+                                <!-- Approved but no department request yet: re-run approval to create it -->
+                                <a data-post href="<?= base_url($base . '/appointment/approve/' . $id) ?>" class="av-btn av-btn--primary"
+                                   onclick="return confirm('Send this patient to the department? This creates the diagnostic request.')">
+                                    <i class="bi bi-send" aria-hidden="true"></i>Send to department
+                                </a>
+                            <?php endif; ?>
                         <?php endif; ?>
 
                         <?php if ($isAdmin): ?>
@@ -187,9 +200,20 @@
                             <?php endforeach; ?>
                         </div>
                     <?php else: ?>
-                        <p class="av-none"><?= $isPatientView ? 'No services on file yet.' : 'No services were selected for this appointment.' ?></p>
+                        <p class="av-none"><?= $isPatientView
+                            ? 'No services on file yet.'
+                            : ($isUnsure
+                                ? 'The patient was not sure which test they need. Approving sends a request to the department with no tests; Start it from Diagnostic Requests and the med tech or radiologist chooses the tests and bills the patient.'
+                                : 'No services were selected for this appointment.') ?></p>
                     <?php endif; ?>
                 </section>
+
+                <?php if (!$isPatientView && $visitReason !== ''): ?>
+                    <section class="av-card" aria-labelledby="avReasonTitle">
+                        <header class="av-card-head"><h2 id="avReasonTitle">Reason for visit</h2></header>
+                        <p class="av-note"><?= nl2br(esc($visitReason)) ?></p>
+                    </section>
+                <?php endif; ?>
 
                 <?php if (!empty($appointment['other_requests'])): ?>
                     <section class="av-card" aria-labelledby="avNoteTitle">

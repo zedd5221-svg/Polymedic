@@ -1034,6 +1034,7 @@
         'Laboratory' => [
             ['seg' => 'medtech/dashboard',     'icon' => 'bi-grid-1x2-fill',    'label' => 'Dashboard'],
             ['seg' => 'medtech/requests',      'icon' => 'bi-droplet-half',     'label' => 'Lab Requests', 'badge' => $pendingLab],
+            ['seg' => 'medtech/compare/lab',   'icon' => 'bi-clipboard2-pulse', 'label' => 'Compare Results'],
         ],
         'Reports' => [
             ['seg' => 'medtech/reports',       'icon' => 'bi-file-earmark-text','label' => 'Reports'],

@@ -157,6 +157,54 @@ trait HandlesDiagnosticRequests
      *
      * @return string[] Human-readable notes for the flash message
      */
+    /**
+     * Departments an appointment needs a request in: those it booked tests
+     * for, or, when the patient was not sure of the test, the department
+     * they chose (the med tech / radiologist then chooses and bills the tests).
+     *
+     * @return string[] DiagnosticRequestModel::TYPE_* values
+     */
+    protected function requestTypesFor(array $appointment): array
+    {
+        $types = [];
+        if ($this->cleanServiceList($appointment['lab_services'] ?? null) !== []) {
+            $types[] = DiagnosticRequestModel::TYPE_LAB;
+        }
+        if ($this->cleanServiceList($appointment['xray_services'] ?? null) !== []) {
+            $types[] = DiagnosticRequestModel::TYPE_XRAY;
+        }
+        if ($types !== []) {
+            return $types;
+        }
+
+        return [
+            'laboratory' => [DiagnosticRequestModel::TYPE_LAB],
+            'lab'        => [DiagnosticRequestModel::TYPE_LAB],
+            'xray'       => [DiagnosticRequestModel::TYPE_XRAY],
+            'both'       => [DiagnosticRequestModel::TYPE_LAB, DiagnosticRequestModel::TYPE_XRAY],
+            // Older "not sure" bookings had no department; they took a lab slot.
+            'consultation' => [DiagnosticRequestModel::TYPE_LAB],
+        ][strtolower((string) ($appointment['service_type'] ?? ''))] ?? [];
+    }
+
+    /**
+     * An approved appointment missing a department request it needs (e.g.
+     * approved before "not sure" bookings were sent to a department).
+     * The detail page then offers "Send to department", which re-runs approval.
+     */
+    protected function appointmentMissingRequests(array $appointment): bool
+    {
+        if (($appointment['status'] ?? '') !== 'approved' || empty($appointment['id'])) {
+            return false;
+        }
+        $have = array_column(
+            db_connect()->table('diagnostic_requests')->select('type')
+                ->where('appointment_id', (int) $appointment['id'])->get()->getResultArray(),
+            'type'
+        );
+        return array_diff($this->requestTypesFor($appointment), $have) !== [];
+    }
+
     protected function createRequestsFromAppointment(array $appointment, ?string $patientCode): array
     {
         $model = new DiagnosticRequestModel();
@@ -167,9 +215,11 @@ trait HandlesDiagnosticRequests
             DiagnosticRequestModel::TYPE_XRAY => ['column' => 'xray_services', 'label' => 'X-Ray', 'prefix' => 'XR',  'priority' => 'Routine'],
         ];
 
+        $wanted = $this->requestTypesFor($appointment);
+
         foreach ($departments as $type => $cfg) {
             $services = $this->cleanServiceList($appointment[$cfg['column']] ?? null);
-            if ($services === []) {
+            if (!in_array($type, $wanted, true)) {
                 continue;
             }
 
@@ -191,7 +241,7 @@ trait HandlesDiagnosticRequests
                 'gender'           => $appointment['gender'],
                 'email'            => $appointment['email'] ?? null,
                 'phone'            => $appointment['phone'] ?? null,
-                'services'         => implode(', ', $services),
+                'services'         => $services !== [] ? implode(', ', $services) : null,
                 'request_date'     => $appointment['appointment_date'] ?: date('Y-m-d'),
                 'priority'         => $cfg['priority'],
                 'status'           => DiagnosticRequestModel::STATUS_PENDING,
@@ -202,14 +252,15 @@ trait HandlesDiagnosticRequests
             NotificationModel::dispatch(
                 $type,
                 'New ' . $cfg['label'] . ' Request (' . (empty($appointment['is_override']) ? 'Online Booking' : 'Front Desk') . ')',
-                'New ' . strtolower($cfg['label']) . ' request for ' . $appointment['full_name'],
+                'New ' . strtolower($cfg['label']) . ' request for ' . $appointment['full_name']
+                    . ($services === [] ? ' (tests to be chosen by the department)' : ''),
                 (int) $model->getInsertID(),
                 null,
                 true,
                 $appointment['gender'] ?? null
             );
 
-            $notes[] = $cfg['label'] . ' request created.';
+            $notes[] = $cfg['label'] . ' request created' . ($services === [] ? ' (the ' . strtolower($cfg['label']) . ' will choose the tests)' : '') . '.';
         }
 
         return $notes;
@@ -492,6 +543,20 @@ trait HandlesDiagnosticRequests
                 return ['success' => false, 'conflict' => true, 'message' => $this->handledByMessage($fresh)];
             }
 
+            // No tests chosen yet (patient was not sure): send them to the
+            // department without charging. The department adds the tests,
+            // which raises the invoice; work stays locked until it is paid.
+            if (trim((string) ($row['services'] ?? '')) === '') {
+                $db->transCommit();
+                return [
+                    'success'          => true,
+                    'message'          => 'Sent to ' . $assignee['name'] . '. They will choose the tests; the patient pays the invoice at the counter before the '
+                                        . ($type === DiagnosticRequestModel::TYPE_XRAY ? 'exam starts.' : 'tests start.'),
+                    'assigned_to'      => $assignee['name'],
+                    'payment_recorded' => false,
+                ];
+            }
+
             $payment = $paymentModel->getByRequest($id, $type);
             if ($payment) {
                 $db->transCommit();
@@ -728,10 +793,17 @@ trait HandlesDiagnosticRequests
         $add = static function (array $row, string $source) use (&$patients, &$seen, &$idByName): void {
             $name = strtolower(trim((string) ($row['full_name'] ?? '')));
             $key  = $name . '|' . ($row['age'] ?? '') . '|' . ($row['gender'] ?? '');
-            if ($name === '' || isset($seen[$key])) {
+            // The patient code is the stronger match: age changes between
+            // visits, so the same person would otherwise be listed per age.
+            $code = strtoupper(trim((string) ($row['patient_code'] ?? '')));
+            $code = ($code !== '' && $code !== 'N/A') ? 'code:' . $code : null;
+            if ($name === '' || isset($seen[$key]) || ($code !== null && isset($seen[$code]))) {
                 return;
             }
             $seen[$key] = true;
+            if ($code !== null) {
+                $seen[$code] = true;
+            }
 
             $patients[] = [
                 'id'           => (int) ($row['id'] ?? ($idByName[$name . '|' . ($row['age'] ?? '')] ?? $idByName[$name . '|'] ?? 0)),
@@ -781,7 +853,7 @@ trait HandlesDiagnosticRequests
 
         try {
             $rows = $db->table('diagnostic_requests')
-                ->select('patient_name AS full_name, age, gender, type, MAX(request_date) AS last_visit, MIN(created_at) AS created_at')
+                ->select('patient_name AS full_name, MAX(patient_code) AS patient_code, age, gender, type, MAX(request_date) AS last_visit, MIN(created_at) AS created_at')
                 ->whereIn('status', ['pending', 'in_progress', 'draft', 'completed', 'released'])
                 ->groupBy(['patient_name', 'age', 'gender', 'type'])
                 ->get()->getResultArray();
@@ -792,7 +864,58 @@ trait HandlesDiagnosticRequests
             log_message('error', 'collectPatients (diagnostic_requests): ' . $e->getMessage());
         }
 
+        $patients = $this->attachVisitMonths($patients);
+
         usort($patients, static fn ($a, $b) => strtotime($b['last_visit'] ?? '0') <=> strtotime($a['last_visit'] ?? '0'));
+
+        return $patients;
+    }
+
+    /**
+     * Every month ("2026-11") each patient was seen in: lab / X-ray
+     * requests and approved appointments, matched on name + sex (age
+     * changes between visits). A patient with no visit yet counts in
+     * the month they were registered. Feeds the Patients month filter.
+     */
+    private function attachVisitMonths(array $patients): array
+    {
+        $db     = db_connect();
+        $months = [];
+        $note   = static function (array $r) use (&$months): void {
+            $ts = !empty($r['d']) ? strtotime($r['d']) : false;
+            if ($ts) {
+                $key = mb_strtolower(trim((string) $r['n'])) . '|' . mb_strtolower(trim((string) ($r['g'] ?? '')));
+                $months[$key][date('Y-m', $ts)] = true;
+            }
+        };
+
+        try {
+            foreach ($db->table('diagnostic_requests')
+                ->select('DISTINCT patient_name AS n, gender AS g, DATE_FORMAT(request_date, "%Y-%m-01") AS d', false)
+                ->where('status !=', DiagnosticRequestModel::STATUS_CANCELLED)
+                ->get()->getResultArray() as $r) {
+                $note($r);
+            }
+            foreach ($db->table('appointments')
+                ->select('DISTINCT full_name AS n, gender AS g, DATE_FORMAT(appointment_date, "%Y-%m-01") AS d', false)
+                ->whereIn('status', ['approved', 'completed'])
+                ->get()->getResultArray() as $r) {
+                $note($r);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'attachVisitMonths: ' . $e->getMessage());
+        }
+
+        foreach ($patients as &$p) {
+            $key   = mb_strtolower(trim((string) $p['full_name'])) . '|' . mb_strtolower(trim((string) ($p['gender'] ?? '')));
+            $found = array_keys($months[$key] ?? []);
+            if ($found === [] && !empty($p['created_at'])) {
+                $found = [date('Y-m', strtotime($p['created_at']))];
+            }
+            rsort($found);
+            $p['visit_months'] = $found;
+        }
+        unset($p);
 
         return $patients;
     }

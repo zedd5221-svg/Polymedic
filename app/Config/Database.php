@@ -26,10 +26,11 @@ class Database extends Config
      */
     public array $default = [
         'DSN'          => '',
+        // Real values come from .env (database.default.*). Keep credentials out of code.
         'hostname'     => 'localhost',
-        'username'     => 'root',
+        'username'     => '',
         'password'     => '',
-        'database'     => 'polymedic_db',
+        'database'     => '',
         'DBDriver'     => 'MySQLi',
         'DBPrefix'     => '',
         'pConnect'     => false,

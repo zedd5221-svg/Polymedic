@@ -412,6 +412,7 @@ class Receptionist extends BaseController
         ]);
 
         $patient = (new PatientModel())->findOrCreateFromAppointment($appointment);
+        $emailNote = \App\Libraries\AppointmentNotifier::approved($appointment, $patient);
         $notes   = $this->createRequestsFromAppointment($appointment, $patient['patient_code'] ?? null);
 
         $message = 'Appointment approved.';
@@ -423,6 +424,7 @@ class Receptionist extends BaseController
         if ($patient) {
             $message .= ' Patient Code: ' . $patient['patient_code'];
         }
+        $message = trim($message . ' ' . $emailNote);
 
         return redirect()->to(base_url('receptionist/appointments'))
                         ->with('success', $message);

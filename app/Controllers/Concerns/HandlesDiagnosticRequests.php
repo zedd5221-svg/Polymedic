@@ -434,10 +434,18 @@ trait HandlesDiagnosticRequests
         }
 
         try {
-            return $this->assignAndStart((int) $row['id'], $type, $assigneeId);
+            $result = $this->assignAndStart((int) $row['id'], $type, $assigneeId);
         } finally {
             $db->query('SELECT RELEASE_LOCK(?)', [$lock]);
         }
+
+        // Start records the cash payment: the patient has now visited
+        // PolyMedic. An online-booked temporary account becomes regular.
+        if (!empty($result['success'])) {
+            \App\Models\PatientAccountModel::visitedFromRequest($row);
+        }
+
+        return $result;
     }
 
     private function assignAndStart(int $id, string $type, int $assigneeId): array

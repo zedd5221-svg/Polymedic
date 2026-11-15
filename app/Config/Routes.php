@@ -210,6 +210,16 @@ $routes->post('appointment/submit', 'Appointment::submit');
 $routes->get('appointment/success/(:any)', 'Appointment::success/$1');
 $routes->get('book-now', 'Appointment::book');
 
+// Patient account in front of online booking (email + password, email code)
+$routes->get('appointment/account',          'PatientAccount::index');
+$routes->post('appointment/account/register', 'PatientAccount::register');
+$routes->post('appointment/account/login',    'PatientAccount::login');
+$routes->get('appointment/account/verify',    'PatientAccount::verify');
+$routes->post('appointment/account/verify',   'PatientAccount::verifySubmit');
+$routes->post('appointment/account/resend',   'PatientAccount::resend');
+$routes->post('appointment/account/logout',   'PatientAccount::logout');
+$routes->get('appointment/my',                 'PatientAccount::appointments');
+
 
 // ============================================================
 // AVAILABILITY (APPEND-ONLY, ADDED BY FEATURE)

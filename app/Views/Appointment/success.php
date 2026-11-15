@@ -148,7 +148,7 @@
                     <?php if ($ics): ?>
                         <button type="button" class="bk-btn bk-btn-primary" id="addToCal"><?= $icon['cal'] ?>Add to calendar</button>
                     <?php else: ?>
-                        <a href="<?= base_url('appointment/book') ?>" class="bk-btn bk-btn-primary"><?= $icon['cal'] ?>Book another</a>
+                        <a href="<?= base_url('appointment/my') ?>" class="bk-btn bk-btn-primary"><?= $icon['cal'] ?>View my appointments</a>
                     <?php endif; ?>
                 </div>
             </div>

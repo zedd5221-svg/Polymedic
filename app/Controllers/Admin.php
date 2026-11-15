@@ -887,12 +887,14 @@ class Admin extends BaseController
         ]);
 
         $patient = (new PatientModel())->findOrCreateFromAppointment($appointment);
+        $emailNote = \App\Libraries\AppointmentNotifier::approved($appointment, $patient);
         $notes   = $this->createRequestsFromAppointment($appointment, $patient['patient_code'] ?? null);
 
         $message = trim('Appointment approved. ' . implode(' ', $notes));
         if ($patient) {
             $message .= ' Patient Code: ' . $patient['patient_code'];
         }
+        $message = trim($message . ' ' . $emailNote);
 
         return redirect()->to($returnTo)
                         ->with('success', $message);

@@ -23,6 +23,7 @@ class AppointmentModel extends Model
         'other_requests',
         'status',
         'is_override',
+        'patient_account_id',
         'override_reason',
         'override_by',
         'arrival_time'

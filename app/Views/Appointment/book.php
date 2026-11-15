@@ -3,6 +3,26 @@
 <?= $this->section('AppointmentContent') ?>
 
 <link href="<?= base_url('assets/css/patient-booking.css') ?>" rel="stylesheet">
+<style>
+.bk-account { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.bk-account form { margin: 0; }
+.bk-account-who { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; max-width: 260px; font-size: .8125rem; color: rgba(255,255,255,.78); }
+.bk-account-who svg { width: 16px; height: 16px; flex-shrink: 0; }
+.bk-account-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-account-out { padding: .35rem .7rem; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; background: transparent; color: #fff; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.bk-account-out:hover { background: rgba(255,255,255,.08); }
+a.bk-account-out { text-decoration: none; white-space: nowrap; }
+.bk-input--locked { background: var(--bk-page); color: var(--bk-muted); cursor: not-allowed; }
+.bk-limit { margin-bottom: 1.5rem; }
+.bk-limit ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+@media (max-width: 640px) { .bk-account-who { display: none; } }
+@media (max-width: 479.98px) {
+    .bk-top .bk-brand small { display: none; }
+    .bk-account { gap: .35rem; }
+    .bk-account-out { padding: .35rem .55rem; font-size: .78rem; }
+}
+@media (max-width: 359.98px) { .bk-top .bk-brand span { display: none; } }
+</style>
 
 <?php
     // Country dialling options for the phone field.
@@ -103,7 +123,20 @@
                     <small>Book an appointment</small>
                 </span>
             </a>
-            <a class="bk-exit" href="<?= base_url() ?>"><?= $icon['x'] ?><span>Cancel booking</span></a>
+            <div class="bk-account">
+                <?php if (! empty($account)): ?>
+                    <span class="bk-account-who" title="Signed in">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                        <span><?= esc($account['email']) ?></span>
+                    </span>
+                    <a class="bk-account-out" href="<?= base_url('appointment/my') ?>">My appointments</a>
+                    <form method="post" action="<?= site_url('appointment/account/logout') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="bk-account-out">Sign out</button>
+                    </form>
+                <?php endif; ?>
+                <a class="bk-exit" href="<?= base_url() ?>"><?= $icon['x'] ?><span>Cancel booking</span></a>
+            </div>
         </div>
     </header>
 
@@ -150,6 +183,22 @@
                 <input type="hidden" name="appointment_date" id="appointment_date" value="<?= esc($config['oldDate'], 'attr') ?>">
                 <input type="hidden" name="appointment_time" id="appointment_time" value="<?= esc($config['slotTaken'] ? '' : $config['oldTime'], 'attr') ?>">
 
+                <?php if (! empty($limitMessage)): ?>
+                    <div class="bk-note is-warn bk-limit" role="status">
+                        <?= $icon['info'] ?>
+                        <div>
+                            <strong><?= esc($limitMessage) ?></strong>
+                            <?php if (! empty($upcoming)): ?>
+                                <ul>
+                                    <?php foreach ($upcoming as $u): ?>
+                                        <li><?= esc($u['reference_number']) ?> · <?= esc(date('M j, Y', strtotime($u['appointment_date']))) ?> at <?= esc(date('g:i A', strtotime($u['appointment_time']))) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (! empty($flashErrors) || ! empty($flashError)): ?>
                     <div class="bk-alert" role="alert">
                         <?= $icon['alert'] ?>
@@ -186,6 +235,11 @@
                         <div class="bk-chips" id="bkChips"></div>
                     </div>
 
+                    <div class="bk-note is-tip">
+                        <?= $icon['info'] ?>
+                        <span><strong>Not sure which test you need?</strong> Follow your doctor's request. Tap <span class="bk-i-inline" aria-hidden="true">i</span> beside a test to read what it is, and do a little research first before choosing. Still unsure? Call us at <a class="bk-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
+                    </div>
+
                     <div class="bk-toolbar">
                         <div class="bk-tabs" role="tablist" aria-label="Test type">
                             <button type="button" class="bk-tab" role="tab" id="tab-lab" aria-controls="list-lab" aria-selected="true">
@@ -217,7 +271,9 @@
                                 if ($first !== $letter): $letter = $first; ?>
                                     <div class="bk-letter" data-letter="<?= esc($letter, 'attr') ?>" aria-hidden="true"><span><?= esc($letter) ?></span></div>
                                 <?php endif; ?>
-                                <label data-letter="<?= esc($letter, 'attr') ?>" class="bk-svc<?= $checked ? ' is-on' : '' ?>" for="<?= $id ?>">
+                                <?php $desc = trim((string) ($service['description'] ?? '')); ?>
+                                <div class="bk-svc-item" data-letter="<?= esc($letter, 'attr') ?>">
+                                <label class="bk-svc<?= $checked ? ' is-on' : '' ?>" for="<?= $id ?>">
                                     <input type="checkbox" class="bk-svc-input"
                                            name="<?= $dept === 'lab' ? 'lab_services[]' : 'xray_services[]' ?>"
                                            value="<?= esc($name, 'attr') ?>"
@@ -229,6 +285,12 @@
                                     <span class="bk-svc-name" data-name="<?= esc($name, 'attr') ?>"><?= esc($name) ?></span>
                                     <span class="bk-svc-price"><?= $peso($service['charge']) ?></span>
                                 </label>
+                                <?php if ($desc !== ''): ?>
+                                    <button type="button" class="bk-svc-info" aria-expanded="false" aria-controls="def_<?= $id ?>"
+                                            aria-label="<?= esc('What is ' . $name . '?', 'attr') ?>" title="What is this?"><?= $icon['info'] ?></button>
+                                    <p class="bk-svc-def" id="def_<?= $id ?>" hidden><?= esc($desc) ?></p>
+                                <?php endif; ?>
+                                </div>
                             <?php endforeach; ?>
 
                             <div class="bk-empty" data-empty <?= $rows ? 'hidden' : '' ?>>
@@ -271,7 +333,7 @@
                                     <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
                                 </div>
                                 <div class="bk-cal-grid" id="bkCalGrid" role="group" aria-labelledby="bkCalTitle"></div>
-                                <p class="bk-cal-legend"><span><i></i>Today</span><span>Greyed-out days are closed or fully past</span></p>
+                                <p class="bk-cal-legend"><span class="lg-open"><b></b>Open</span><span class="lg-closed"><b></b>Closed</span><span><i></i>Today</span></p>
                             </div>
                             <p class="bk-error" id="appointment_date_error" role="alert"></p>
                         </div>
@@ -304,7 +366,7 @@
                         <div class="bk-field">
                             <label class="bk-label" for="full_name">Full name</label>
                             <input type="text" class="bk-input" name="full_name" id="full_name"
-                                   value="<?= esc(old('full_name') ?? '', 'attr') ?>"
+                                   value="<?= esc(old('full_name') ?? ($account['full_name'] ?? ''), 'attr') ?>"
                                    placeholder="Juan Dela Cruz" maxlength="100"
                                    autocomplete="name" autocapitalize="words"
                                    aria-describedby="full_name_error" required>
@@ -337,12 +399,11 @@
 
                         <div class="bk-field half">
                             <label class="bk-label" for="email">Email</label>
-                            <input type="email" class="bk-input" name="email" id="email"
-                                   value="<?= esc(old('email') ?? '', 'attr') ?>"
-                                   placeholder="juan@gmail.com" maxlength="100"
-                                   autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email"
+                            <input type="email" class="bk-input bk-input--locked" name="email" id="email"
+                                   value="<?= esc($account['email'] ?? (old('email') ?? ''), 'attr') ?>"
+                                   maxlength="100" readonly
                                    aria-describedby="email_hint email_error" required>
-                            <p class="bk-hint" id="email_hint">We'll send your booking details here.</p>
+                            <p class="bk-hint" id="email_hint">Your verified account email. Booking details are sent here.</p>
                             <p class="bk-suggest" id="emailSuggest" hidden></p>
                             <p class="bk-error" id="email_error" role="alert"></p>
                         </div>
@@ -366,7 +427,7 @@
                                 </select>
                                 <span class="dial" id="phoneDial" aria-hidden="true">+63</span>
                                 <input type="tel" id="phone_national"
-                                       value="<?= esc(old('phone_national') ?? '', 'attr') ?>"
+                                       value="<?= esc(old('phone_national') ?? ($account['contact_number'] ?? ''), 'attr') ?>"
                                        placeholder="0912 345 6789" inputmode="tel" autocomplete="tel-national"
                                        aria-describedby="phone_hint phone_error" required>
                             </div>
@@ -581,7 +642,7 @@
         var totals = {};
         lists.forEach(function (list) {
             var shown = 0;
-            $$('.bk-svc', list).forEach(function (row) {
+            $$('.bk-svc-item', list).forEach(function (row) {
                 var nameEl = row.querySelector('.bk-svc-name');
                 var name = nameEl.getAttribute('data-name');
                 var at = name.toLowerCase().indexOf(q);
@@ -595,13 +656,13 @@
                 }
             });
             $$('.bk-letter', list).forEach(function (l) {
-                l.hidden = !list.querySelector('.bk-svc[data-letter="' + l.dataset.letter + '"]:not([hidden])');
+                l.hidden = !list.querySelector('.bk-svc-item[data-letter="' + l.dataset.letter + '"]:not([hidden])');
             });
             totals[list.dataset.dept] = shown;
         });
         lists.forEach(function (list) {
             var dept = list.dataset.dept;
-            var rows = $$('.bk-svc', list).length;
+            var rows = $$('.bk-svc-item', list).length;
             var empty = list.querySelector('[data-empty]');
             var sw = list.querySelector('[data-switch]');
             if (!rows) return; // "none available" message stays as rendered
@@ -615,6 +676,25 @@
         });
     }
     search.addEventListener('input', filterTests);
+
+    // "What is this?" — one definition open at a time.
+    lists.forEach(function (list) {
+        list.addEventListener('click', function (e) {
+            var btn = e.target.closest('.bk-svc-info');
+            if (!btn) return;
+            var open = btn.getAttribute('aria-expanded') !== 'true';
+            $$('.bk-svc-info[aria-expanded="true"]').forEach(function (b) {
+                b.setAttribute('aria-expanded', 'false');
+                $(b.getAttribute('aria-controls')).hidden = true;
+                b.closest('.bk-svc-item').classList.remove('is-explained');
+            });
+            if (open) {
+                btn.setAttribute('aria-expanded', 'true');
+                $(btn.getAttribute('aria-controls')).hidden = false;
+                btn.closest('.bk-svc-item').classList.add('is-explained');
+            }
+        });
+    });
     search.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { search.value = ''; filterTests(); }
         if (e.key === 'Enter') { e.preventDefault(); search.blur(); }
@@ -823,6 +903,7 @@
             });
             html += '</div></div>';
         });
+        html += '<p class="bk-slot-legend" aria-hidden="true"><span class="lg-open"><b></b>Available</span><span class="lg-closed"><b></b>Taken</span><span class="lg-picked"><b></b>Your pick</span></p>';
         slotsBox.innerHTML = html;
     }
 

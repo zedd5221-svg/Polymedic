@@ -38,6 +38,34 @@ $services = [
 $bookUrl = site_url('appointment/book');
 $mapUrl  = 'https://www.google.com/maps/place/Cotabato+Polymedic+and+Diagnostic+Center/@7.1978084,124.241251,17z/data=!3m1!4b1!4m6!3m5!1s0x32563a20c200452b:0x2ec643833068de46!8m2!3d7.1978031!4d124.2438313!16s%2Fg%2F1tltjwz7?entry=ttu&g_ep=EgoyMDI2MDcyNy4wIKXMDSoASAFQAw%3D%3D';
 
+/*
+ * Definition for a menu test, from the matching service in the database.
+ * Names are compared without spaces/punctuation, then without the part in
+ * brackets; ALIASES covers menu names that are spelled differently.
+ */
+$infoKey = static fn (string $s): string => preg_replace('/[^a-z0-9]/', '', strtolower($s));
+$infoMap = [];
+foreach ($serviceInfo ?? [] as $svcName => $desc) {
+    $infoMap[$infoKey($svcName)] = $desc;
+}
+$aliases = [
+    'hCG (Pregnancy test)'                         => 'HCV (Pregnancy Test)',
+    'Hand AP / Oblique / Hand APD'                 => 'Hand APL/Oblique/Hand APD',
+    'Skull APL / Towne'                            => 'Skull APL/Towner',
+    'Nasal AP / APL'                               => 'Nasap AP / APL',
+    'Paranasal (Waters only)'                      => 'Paranasal Water Only',
+    'Paranasal (Waters, lateral, Caldwell) / PNS'  => 'Paranasal (Water Lateral Cardwell)/PNS',
+    'Thoracic vertebrae AP / APL'                  => 'Thoracic Vert AP / APL',
+];
+$infoFor = static function (string $test) use ($infoMap, $infoKey, $aliases): string {
+    foreach ([$test, $aliases[$test] ?? '', preg_replace('/\s*\(.*?\)\s*/', '', $test)] as $try) {
+        if ($try !== '' && isset($infoMap[$infoKey($try)])) {
+            return $infoMap[$infoKey($try)];
+        }
+    }
+    return '';
+};
+
 $countTests = static function (array $panel): int {
     return array_sum(array_map(static fn ($g) => count($g['tests']), $panel['groups']));
 };
@@ -71,6 +99,9 @@ $countTests = static function (array $panel): int {
         -webkit-tap-highlight-color: transparent;
     }
     .pm *, .pm *::before, .pm *::after { box-sizing: border-box; }
+    .pm { overflow-x: clip; }
+    /* Same 16px side gutter on every phone (Bootstrap's default is 12px) */
+    @media (max-width: 575.98px) { .pm .container { padding-left: 1rem; padding-right: 1rem; } }
     .pm img { max-width: 100%; height: auto; }
     .pm h1, .pm h2, .pm h3, .pm h4 { color: var(--pm-ink); }
     .pm a { color: var(--pm-blue); }
@@ -183,10 +214,51 @@ $countTests = static function (array $panel): int {
         text-decoration: none;
     }
     .pm-nav .pm-nav-links a:not(.pm-btn):hover { background: var(--pm-page); color: var(--pm-ink); }
-    .pm-nav .pm-nav-links .pm-btn { margin-left: .5rem; }
+    .pm-nav .pm-nav-right { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+    .pm-nav .pm-nav-right .pm-btn { margin-left: .25rem; white-space: nowrap; }
+    .pm-nav .pm-nav-signin {
+        display: inline-flex; align-items: center; min-height: 40px; padding: 0 .875rem;
+        border-radius: var(--pm-radius); font-size: .9375rem; font-weight: 600;
+        color: var(--pm-blue); text-decoration: none; white-space: nowrap;
+    }
+    .pm-nav .pm-nav-signin:hover { background: var(--pm-blue-soft); }
+
+    /* Signed-in patient */
+    .pm-nav .pm-account {
+        display: inline-flex; align-items: center; gap: .6rem; min-width: 0; max-width: 280px;
+        margin-left: .25rem; padding: .3rem .85rem .3rem .3rem;
+        border: 1px solid var(--pm-line); border-radius: 999px; background: var(--pm-white);
+        color: var(--pm-ink); text-decoration: none; transition: border-color .12s ease, background-color .12s ease;
+    }
+    .pm-nav .pm-account:hover { border-color: var(--pm-blue); background: var(--pm-blue-soft); }
+    .pm-nav .pm-account:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: 2px; }
+    .pm-account-avatar {
+        display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+        background: var(--pm-blue); color: #fff; font-size: .875rem; font-weight: 700;
+    }
+    .pm-account-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .pm-account-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; }
+    .pm-account-sub { font-size: .75rem; color: var(--pm-muted); }
+
     @media (max-width: 767.98px) {
         .pm-nav .pm-nav-links { display: none; }
-        .pm-nav .pm-brand img { width: 36px; height: 36px; }
+        .pm-nav .pm-nav-inner { gap: .5rem; }
+        .pm-nav .pm-brand { gap: .5rem; }
+        .pm-nav .pm-brand img { width: 34px; height: 34px; }
+        .pm-nav .pm-account { max-width: 190px; padding-right: .7rem; }
+        .pm-account-sub { display: none; }
+    }
+    /* Phones: the name is enough; the tagline would squeeze the buttons */
+    @media (max-width: 575.98px) {
+        .pm-nav .pm-brand-tag { display: none; }
+        .pm-nav .pm-nav-right { gap: .25rem; }
+        .pm-nav .pm-nav-signin { padding: 0 .6rem; font-size: .875rem; }
+        .pm-nav .pm-nav-right .pm-btn-sm { min-height: 38px; padding: 0 .8rem; font-size: .875rem; }
+    }
+    @media (max-width: 379.98px) {
+        .pm-nav .pm-nav-signin { display: none; }
+        .pm-nav .pm-account { padding: .25rem; border-color: transparent; }
+        .pm-nav .pm-account .pm-account-text { display: none; }
     }
 
     /* =========================================================
@@ -233,6 +305,9 @@ $countTests = static function (array $panel): int {
     .pm-hero .pm-hero-link { margin-top: 1rem; }
     .pm-hero .pm-hero-link a { color: #fff; }
     @media (max-width: 575.98px) {
+        .pm-hero .pm-hero-inner { padding: 2.25rem 0 2.5rem; }
+        .pm-hero .pm-address { max-width: 100%; min-height: 40px; padding: .5rem .875rem; border-radius: 12px; font-size: .875rem; line-height: 1.35; text-align: left; }
+        .pm-hero .pm-address svg { flex-shrink: 0; }
         .pm-hero .pm-actions { flex-direction: column; }
         .pm-hero .pm-actions .pm-btn { width: 100%; }
     }
@@ -352,7 +427,7 @@ $countTests = static function (array $panel): int {
     .pm-search .pm-search-clear svg { width: 16px; height: 16px; }
 
     @media (max-width: 767.98px) {
-        .pm-toolbar { flex-direction: column; align-items: stretch; margin-bottom: .5rem; padding-top: 0; }
+        .pm-toolbar { flex-direction: column; align-items: stretch; margin: 0 0 .5rem; padding: 0; }
         .pm-tabs { display: flex; }
         .pm-tab { flex: 1; padding: 0 .5rem; }
         .pm-search { flex-basis: auto; }
@@ -428,6 +503,44 @@ $countTests = static function (array $panel): int {
         background: var(--pm-teal);
     }
     .pm-tests li[hidden] { display: none; }
+
+    /* Tests you can tap for a plain-language definition */
+    .pm-test {
+        display: inline; padding: 0; border: 0; background: none;
+        font: inherit; color: inherit; text-align: left; cursor: pointer;
+    }
+    .pm-test svg { width: 15px; height: 15px; margin-left: .3rem; vertical-align: -2px; color: #a3b0c0; transition: color .12s ease; }
+    .pm-test:hover .pm-test-label { color: var(--pm-blue); text-decoration: underline; text-underline-offset: 3px; }
+    .pm-test:hover svg, .pm-test[aria-expanded="true"] svg { color: var(--pm-blue); }
+    .pm-test[aria-expanded="true"] .pm-test-label { color: var(--pm-blue); font-weight: 600; }
+    .pm-test:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: 2px; border-radius: 4px; }
+    .pm-def {
+        grid-column: 2; display: flex; align-items: flex-start; gap: .75rem;
+        padding: .75rem 1rem; border-left: 3px solid var(--pm-blue); border-radius: 0 var(--pm-radius) var(--pm-radius) 0;
+        background: var(--pm-blue-soft);
+    }
+    .pm-def[hidden] { display: none; }
+    .pm-def > div { flex: 1; min-width: 0; }
+    .pm-def strong { display: block; color: var(--pm-ink); font-size: .9375rem; }
+    .pm-def p { margin: .2rem 0 0; font-size: .9375rem; line-height: 1.55; color: var(--pm-text); }
+    .pm-def-close {
+        display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; margin: -.25rem -.4rem 0 0;
+        border: 0; border-radius: 50%; background: transparent; color: var(--pm-muted); cursor: pointer;
+    }
+    .pm-def-close:hover { background: rgba(1, 72, 202, .1); color: var(--pm-ink); }
+    .pm-def-close svg { width: 16px; height: 16px; }
+    .pm-tip {
+        display: flex; gap: .625rem; align-items: flex-start; margin: 0 0 1rem;
+        padding: .875rem 1rem; border-radius: var(--pm-radius); background: var(--pm-blue-soft);
+        font-size: .9375rem; line-height: 1.5; color: var(--pm-text);
+    }
+    .pm-tip svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; color: var(--pm-blue); }
+    .pm-tip strong { color: var(--pm-ink); }
+    .pm .pm-tel { color: inherit; font-weight: 600; white-space: nowrap; text-underline-offset: 2px; }
+    @media (max-width: 767.98px) {
+        .pm-def { margin: 0 1.125rem 1.125rem; }
+        .pm-group.is-collapsed .pm-def { display: none; }
+    }
     .pm-tests mark { padding: 0 2px; background: var(--pm-teal-soft); color: var(--pm-ink); border-radius: 3px; font-weight: 600; }
 
     /* Phones: categories become an accordion to cut scrolling */
@@ -598,6 +711,7 @@ $icon = [
     'flask'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/></svg>',
     'scan'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 8v8M9 10h6M9 14h6"/></svg>',
 ];
+$icon['info'] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
 $tabIcon  = ['lab' => $icon['flask'], 'xray' => $icon['scan']];
 $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
 ?>
@@ -614,10 +728,19 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     <span class="pm-brand-tag">Diagnostic &amp; Laboratory Center</span>
                 </span>
             </a>
-            <div class="pm-nav-links">
-                <a href="#Services">Tests</a>
-                <a href="#Tutorial">How it works</a>
-                <a class="pm-btn pm-btn-primary pm-btn-sm" href="<?= $bookUrl ?>">Book appointment</a>
+            <div class="pm-nav-right">
+                <?php if (! empty($account)): ?>
+                    <a class="pm-account" href="<?= site_url('appointment/my') ?>" title="My appointments">
+                        <span class="pm-account-avatar" aria-hidden="true"><?= esc(mb_strtoupper(mb_substr($account['full_name'] ?: $account['email'], 0, 1))) ?></span>
+                        <span class="pm-account-text">
+                            <span class="pm-account-email"><?= esc($account['email']) ?></span>
+                            <span class="pm-account-sub">My appointments</span>
+                        </span>
+                    </a>
+                <?php else: ?>
+                    <a class="pm-nav-signin" href="<?= site_url('appointment/account?tab=signin') ?>">Sign in</a>
+                    <a class="pm-btn pm-btn-primary pm-btn-sm" href="<?= site_url('appointment/account') ?>">Create account</a>
+                <?php endif; ?>
             </div>
         </div>
     </nav>
@@ -679,6 +802,11 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                 </div>
             </div>
 
+            <p class="pm-tip">
+                <?= $icon['info'] ?>
+                <span><strong>Not sure which test you need?</strong> Tap a test to read what it is and what it's for. Follow your doctor's request, and do a little research first before choosing. Still unsure? Call us at <a class="pm-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
+            </p>
+
             <?php $first = true; foreach ($services as $key => $panel): ?>
                 <div class="pm-panel" id="panel-<?= $key ?>" role="tabpanel" aria-labelledby="tab-<?= $key ?>" data-key="<?= $key ?>" <?= $first ? '' : 'hidden' ?>>
                     <div class="pm-panel-head">
@@ -704,10 +832,24 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                                 </button>
                             </h4>
                             <ul class="pm-tests" id="<?= $gid ?>">
-                                <?php foreach ($group['tests'] as $test): ?>
-                                    <li data-name="<?= esc($test) ?>"><?= esc($test) ?></li>
+                                <?php foreach ($group['tests'] as $test): $def = $infoFor($test); ?>
+                                    <li data-name="<?= esc($test) ?>">
+                                        <?php if ($def !== ''): ?>
+                                            <button type="button" class="pm-test" aria-expanded="false" aria-controls="<?= $gid ?>-def"
+                                                    data-def="<?= esc($def, 'attr') ?>"><span class="pm-test-label"><?= esc($test) ?></span><?= $icon['info'] ?></button>
+                                        <?php else: ?>
+                                            <span class="pm-test-label"><?= esc($test) ?></span>
+                                        <?php endif; ?>
+                                    </li>
                                 <?php endforeach; ?>
                             </ul>
+                            <div class="pm-def" id="<?= $gid ?>-def" role="region" aria-live="polite" hidden>
+                                <div>
+                                    <strong data-def-title></strong>
+                                    <p data-def-text></p>
+                                </div>
+                                <button type="button" class="pm-def-close" aria-label="Close"><?= $icon['x'] ?></button>
+                            </div>
                         </div>
                     <?php endforeach; ?>
 
@@ -868,7 +1010,7 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     li.hidden = !hit;
                     if (hit) {
                         shown++;
-                        li.innerHTML = q
+                        $('.pm-test-label', li).innerHTML = q
                             ? escapeHtml(name.slice(0, at)) + '<mark>' + escapeHtml(name.slice(at, at + q.length)) + '</mark>' + escapeHtml(name.slice(at + q.length))
                             : escapeHtml(name);
                     }
@@ -895,6 +1037,36 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
         });
     }
     search.addEventListener('input', filter);
+
+    /* ---------- "What is this?" definitions (one open at a time) ---------- */
+    function closeDefs() {
+        $$('.pm-test[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        $$('.pm-def').forEach(function (d) { d.hidden = true; });
+    }
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.pm-test');
+        if (btn) {
+            var wasOpen = btn.getAttribute('aria-expanded') === 'true';
+            closeDefs();
+            if (wasOpen) return;
+            var box = document.getElementById(btn.getAttribute('aria-controls'));
+            $('[data-def-title]', box).textContent = btn.closest('li').getAttribute('data-name');
+            $('[data-def-text]', box).textContent  = btn.getAttribute('data-def');
+            box.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            return;
+        }
+        if (e.target.closest('.pm-def-close')) {
+            var open = $('.pm-test[aria-expanded="true"]');
+            closeDefs();
+            if (open) open.focus();
+        }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var open = $('.pm-test[aria-expanded="true"]');
+        if (open) { closeDefs(); open.focus(); }
+    });
     search.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { search.value = ''; filter(); }
         if (e.key === 'Enter') search.blur(); /* closes the phone keyboard */

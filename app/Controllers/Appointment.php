@@ -8,16 +8,37 @@ use App\Models\NotificationModel;
 use App\Models\PatientModel;
 use App\Models\SettingsModel;
 use App\Models\AvailabilityModel;
+use App\Models\PatientAccountModel;
 
 class Appointment extends BaseController
 {
     public function index(): string
     {
-        return view('Appointment/index');
+        // Plain-language definitions (Admin > Services > Description),
+        // keyed by service name, for the "What is this?" panels.
+        $serviceInfo = [];
+        foreach ((new ServiceModel())->getActiveServices() as $s) {
+            $desc = trim((string) ($s['description'] ?? ''));
+            if ($desc !== '') {
+                $serviceInfo[(string) $s['service_name']] = $desc;
+            }
+        }
+
+        return view('Appointment/index', [
+            'serviceInfo' => $serviceInfo,
+            'account'     => PatientAccount::current(),   // signed-in patient, or null
+        ]);
     }
 
-    public function book(): string
+    public function book()
     {
+        // Online booking needs a verified patient account (anti-spam).
+        $account = PatientAccount::current();
+        if (!$account) {
+            return redirect()->to(base_url('appointment/account'))
+                             ->with('info', 'Create an account or sign in to book an appointment.');
+        }
+
         $serviceModel = new ServiceModel();
         $data['labServices']  = $serviceModel->getServicesByCategory('laboratory');
         $data['xrayServices'] = $serviceModel->getServicesByCategory('xray');
@@ -36,11 +57,42 @@ class Appointment extends BaseController
             'holidays'    => $settingsModel->holidays(),
         ];
 
+        $accounts             = new PatientAccountModel();
+        $data['account']      = $account;
+        $data['upcoming']     = $accounts->upcomingFor((int) $account['id']);
+        $data['limitMessage'] = $accounts->bookingLimitError((int) $account['id']);
+
+        // One appointment at a time: an account with an open appointment
+        // sees its summary instead of the booking form.
+        if ($data['limitMessage'] !== null) {
+            return redirect()->to(base_url('appointment/my'));
+        }
+
         return view('Appointment/book', $data);
     }
 
     public function submit()
     {
+        $account = PatientAccount::current();
+        if (!$account) {
+            return redirect()->to(base_url('appointment/account'))
+                             ->with('error', 'Your session ended. Sign in again to book.');
+        }
+
+        // Per-network limit on booking attempts.
+        if (!service('throttler')->check('patient_book_' . md5($this->request->getIPAddress()), 10, 3600)) {
+            return redirect()->back()->withInput()
+                             ->with('error', 'Too many booking attempts from your network. Please try again later.');
+        }
+
+        // Per-account caps (upcoming appointments, bookings per day).
+        if ($limit = (new PatientAccountModel())->bookingLimitError((int) $account['id'])) {
+            return redirect()->back()->withInput()->with('error', $limit);
+        }
+
+        // The booking email is always the verified account email.
+        $this->request->setGlobal('post', array_merge($this->request->getPost(), ['email' => $account['email']]));
+
         $rules = [
             'appointment_date' => 'required|valid_date[Y-m-d]',
             'appointment_time' => 'required|regex_match[/^\d{2}:\d{2}$/]',
@@ -112,7 +164,7 @@ class Appointment extends BaseController
                 'full_name'        => trim((string) $this->request->getPost('full_name')),
                 'age'              => (int) $this->request->getPost('age'),
                 'gender'           => (string) $this->request->getPost('gender'),
-                'email'            => trim((string) $this->request->getPost('email')),
+                'email'            => $account['email'],
                 'phone'            => trim((string) $this->request->getPost('phone')),
                 'service_type'     => $serviceType,
                 'lab_services'     => $labServices !== [] ? json_encode($labServices) : null,
@@ -120,6 +172,7 @@ class Appointment extends BaseController
                 'other_requests'   => trim((string) $this->request->getPost('other_requests')) ?: null,
                 'status'           => 'pending',
                 'is_override'      => 0,
+                'patient_account_id' => (int) $account['id'],
             ];
 
 

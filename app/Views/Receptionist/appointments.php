@@ -478,8 +478,13 @@ foreach ($appointmentList as $appt) {
                     <legend>Patient</legend>
                     <div class="ovr-grid">
                         <div class="ovr-row ovr-row--wide">
-                            <label for="ovrName">Full name</label>
-                            <input type="text" id="ovrName" name="full_name" class="dx-input" value="<?= esc(old('full_name') ?? '', 'attr') ?>" autocomplete="off" required>
+                            <?= view('partials/name_fields', [
+                                'id'          => 'ovrName',
+                                'legacy'      => 'full_name',
+                                'value'       => old('full_name') ?? '',
+                                'inputClass'  => 'dx-input',
+                                'selectClass' => 'dx-select',
+                            ]) ?>
                         </div>
                         <div class="ovr-row">
                             <label for="ovrAge">Age</label>

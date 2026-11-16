@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PatientName;
 use App\Models\AppointmentModel;
 use App\Models\UserModel;
 use App\Models\DiagnosticRequestModel;
@@ -1254,8 +1255,9 @@ class Admin extends BaseController
 
     $errors = [];
 
-    if (trim((string) ($post['patient_name'] ?? '')) === '') {
-        $errors[] = 'Patient name is required.';
+    [$patientName, $nameError] = PatientName::fromRequest($this->request, 'patient_name');
+    if ($nameError !== null) {
+        $errors[] = $nameError;
     }
     if (!is_numeric($post['age'] ?? null) || (int) $post['age'] < 0 || (int) $post['age'] > 130) {
         $errors[] = 'Age must be a number between 0 and 130.';
@@ -1278,7 +1280,6 @@ class Admin extends BaseController
     }
 
     $priority    = ($post['priority'] ?? 'routine') === 'stat' ? 'stat' : 'routine';
-    $patientName = trim((string) $post['patient_name']);
     $age         = (int) $post['age'];
     $gender      = (string) $post['gender'];
     $doctors     = $this->walkInDoctors($post['doctor_name'] ?? '', $post['doctor_by_type'] ?? [], $types);

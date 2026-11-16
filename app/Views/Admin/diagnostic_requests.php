@@ -505,11 +505,15 @@ $filterTabs = [
                         <h3 class="dx-section-title">Patient</h3>
 
                         <div class="dx-form-grid">
-                            <div class="dx-span-6">
-                                <label class="dx-label" for="fPatientName">Full name <span class="dx-req" aria-hidden="true">*</span></label>
-                                <input type="text" class="dx-input" id="fPatientName" name="patient_name"
-                                       value="<?= old('patient_name') ?>"
-                                       autocomplete="off" required>
+                            <div class="dx-span-12">
+                                <?= view('partials/name_fields', [
+                                    'id'          => 'fPatientName',
+                                    'legacy'      => 'patient_name',
+                                    'value'       => old('patient_name') ?? '',
+                                    'inputClass'  => 'dx-input',
+                                    'selectClass' => 'dx-select',
+                                    'labelClass'  => 'dx-label',
+                                ]) ?>
                             </div>
 
                             <div class="dx-span-3">

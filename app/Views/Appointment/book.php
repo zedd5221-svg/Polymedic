@@ -457,12 +457,13 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
                     <div class="bk-fields">
                         <div class="bk-field">
-                            <label class="bk-label" for="full_name">Full name</label>
-                            <input type="text" class="bk-input" name="full_name" id="full_name"
-                                   value="<?= esc(old('full_name') ?? ($account['full_name'] ?? ''), 'attr') ?>"
-                                   placeholder="Juan Dela Cruz" maxlength="100"
-                                   autocomplete="name" autocapitalize="words"
-                                   aria-describedby="full_name_error" required>
+                            <?= view('partials/name_fields', [
+                                'id'         => 'full_name',
+                                'legacy'     => 'full_name',
+                                'value'      => old('full_name') ?? ($account['full_name'] ?? ''),
+                                'inputClass' => 'bk-input',
+                                'labelClass' => 'bk-label',
+                            ]) ?>
                             <p class="bk-error" id="full_name_error" role="alert"></p>
                         </div>
 
@@ -1190,7 +1191,9 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     /* =========================================================
        Step 3 — details
        ========================================================= */
-    var nameInput  = $('full_name');
+    var nameInput  = $('full_nameFull');   // joined name, kept by partials/name_fields
+    var lastInput  = $('full_name');
+    var firstInput = $('full_nameFirst');
     var ageInput   = $('age');
     var genderGrp  = $('gender_group');
     var emailInput = $('email');
@@ -1290,11 +1293,19 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
     function validateStep3(quiet) {
         var focus = !quiet;
-        var name = nameInput.value.trim().replace(/\s+/g, ' ');
-        nameInput.value = name;
-        if (name.length < 2) return quiet ? false : showError(nameInput, 'full_name_error', 'Enter the patient\'s full name.', focus);
-        if (!/^[A-Za-zÀ-ÿÑñ.'\-\s]+$/.test(name)) return quiet ? false : showError(nameInput, 'full_name_error', 'Use letters only, e.g. Juan Dela Cruz.', focus);
-        clearError(nameInput, 'full_name_error');
+        var letters = /^[A-Za-zÀ-ÿÑñ][A-Za-zÀ-ÿÑñ.'\-\s]*$/;
+        var suffixy = /(^|\s)(jr|sr|ii|iii|iv)\.?$/i;
+        var last  = lastInput.value.trim().replace(/\s+/g, ' ');
+        var first = firstInput.value.trim().replace(/\s+/g, ' ');
+        lastInput.value = last;
+        firstInput.value = first;
+        if (last === '') return quiet ? false : showError(lastInput, 'full_name_error', 'Enter the patient\'s last name.', focus);
+        if (!letters.test(last)) return quiet ? false : showError(lastInput, 'full_name_error', 'Last name: letters only, e.g. Dela Cruz.', focus);
+        if (first === '') return quiet ? false : showError(firstInput, 'full_name_error', 'Enter the patient\'s first name.', focus);
+        if (!letters.test(first)) return quiet ? false : showError(firstInput, 'full_name_error', 'First name: letters only, e.g. Juan.', focus);
+        if (suffixy.test(last) || suffixy.test(first)) return quiet ? false : showError(lastInput, 'full_name_error', 'Choose Jr., Sr., III … in the Suffix box instead.', focus);
+        clearError(lastInput, 'full_name_error');
+        clearError(firstInput, 'full_name_error');
 
         var age = parseInt(ageInput.value, 10);
         if (ageInput.value === '' || isNaN(age)) return quiet ? false : showError(ageInput, 'age_error', 'Enter age in years.', focus);
@@ -1344,7 +1355,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         return true;
     }
 
-    [[nameInput, 'full_name_error'], [ageInput, 'age_error'], [emailInput, 'email_error']].forEach(function (p) {
+    [[lastInput, 'full_name_error'], [firstInput, 'full_name_error'], [ageInput, 'age_error'], [emailInput, 'email_error']].forEach(function (p) {
         p[0].addEventListener('input', function () { clearError(p[0], p[1]); });
     });
     $$('input[name="gender"]').forEach(function (r) {

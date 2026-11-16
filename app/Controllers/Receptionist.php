@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PatientName;
 use App\Models\AppointmentModel;
 use App\Models\DiagnosticRequestModel;
 use App\Models\NotificationModel;
@@ -781,7 +782,7 @@ class Receptionist extends BaseController
         // 'lab', 'xray' or 'both' (one request per department).
         $requestType = (string) $this->request->getPost('request_type');
         $types       = $this->walkInTypes($requestType);
-        $patientName = trim((string) $this->request->getPost('patient_name'));
+        [$patientName, $nameError] = PatientName::fromRequest($this->request, 'patient_name');
         $age = $this->request->getPost('age');
         $gender = $this->request->getPost('gender');
         $priority = $this->request->getPost('priority') === 'stat' ? 'stat' : 'routine';
@@ -794,8 +795,8 @@ class Receptionist extends BaseController
         if ($types === []) {
             $errors[] = 'Select Laboratory, X-Ray or Lab + X-Ray as the request type';
         }
-        if (empty($patientName)) {
-            $errors[] = 'Patient name is required';
+        if ($nameError !== null) {
+            $errors[] = $nameError;
         }
         if (!is_numeric($age) || (int) $age < 0 || (int) $age > 130) {
             $errors[] = 'Age must be a number between 0 and 130';
@@ -1356,7 +1357,6 @@ class Receptionist extends BaseController
         $rules = [
             'appointment_date' => 'required|valid_date[Y-m-d]',
             'appointment_time' => 'required|regex_match[/^\d{2}:\d{2}$/]',
-            'full_name'        => 'required|min_length[2]|max_length[150]',
             'age'              => 'required|is_natural|less_than_equal_to[130]',
             'gender'           => 'required|in_list[Male,Female,Other]',
             'service_type'     => 'required|in_list[laboratory,xray,both]',
@@ -1378,6 +1378,11 @@ class Receptionist extends BaseController
         if (!$this->validate($rules)) {
             $first = array_key_first($this->validator->getErrors());
             return $back($this->validator->getError($first));
+        }
+
+        [$fullName, $nameError] = PatientName::fromRequest($this->request, 'full_name');
+        if ($nameError !== null) {
+            return $back($nameError);
         }
 
         $date = (string) $this->request->getPost('appointment_date');
@@ -1414,7 +1419,7 @@ class Receptionist extends BaseController
             'reference_number' => 'APPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3))),
             'appointment_date' => $date,
             'appointment_time' => $time,
-            'full_name'        => trim((string) $this->request->getPost('full_name')),
+            'full_name'        => $fullName,
             'age'              => (int) $this->request->getPost('age'),
             'gender'           => (string) $this->request->getPost('gender'),
             'email'            => $email !== '' ? $email : null,

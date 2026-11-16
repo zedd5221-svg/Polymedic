@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Libraries\PatientName;
 use CodeIgniter\Model;
 
 class PatientModel extends Model
@@ -80,60 +81,64 @@ class PatientModel extends Model
     /**
      * Find the patient on file who is the same person, or null.
      *
-     * The name must match (case and spacing ignored). Email and phone are
-     * NOT identity on their own: families share one phone or inbox, and a
-     * parent books for a child, so "same phone" alone used to hand one
-     * person another person's patient code and medical records.
+     * The name must match by PatientName::same(): case, spacing, accents
+     * and punctuation ignored, the suffix must agree (Jr. is not Sr.) and
+     * middle initials must not clash. The sex must not clash either.
      *
-     * With the name matching, the first of these wins:
-     *   1. same age and gender
-     *   2. same age
-     *   3. same email or phone (age may have moved on since the last visit)
-     * A bare name match with nothing else agreeing is treated as a
-     * different person (common names), and a new record is created.
+     * The age must fit the time since the record was made: the record
+     * keeps the age from its first visit, so a patient back a year later
+     * is a year older (PatientName::agesFit, ±2 years). That tells a
+     * parent from a child of the same name, and no longer splits one
+     * person into two records just because they had a birthday.
+     *
+     * Email and phone are NOT identity on their own: families share one
+     * phone or inbox, and a parent books for a child. They only break a
+     * tie between candidates that already match on name and age. A bare
+     * name match with no age to check and no contact agreeing is treated
+     * as a different person (common names).
      */
     public function findSamePerson(string $fullName, $age, string $gender, string $email = '', string $phone = ''): ?array
     {
-        $norm = static fn ($s) => preg_replace('/\s+/', ' ', strtolower(trim((string) $s)));
-        $name = $norm($fullName);
-        if ($name === '') {
+        $key = PatientName::key($fullName);
+        if ($key['base'] === '') {
             return null;
         }
 
+        // Narrow by the last word of the name, then compare properly.
+        $words = explode(' ', $key['base']);
         $candidates = array_values(array_filter(
-            $this->where('LOWER(TRIM(full_name))', $name)->findAll(),
-            static fn ($p) => $norm($p['full_name'] ?? '') === $name
+            $this->like('full_name', end($words))->findAll(),
+            static fn ($p) => PatientName::same((string) ($p['full_name'] ?? ''), $fullName)
         ));
         if ($candidates === []) {
-            // Same name with odd internal spacing ("Juan  Cruz") still counts
-            $first = strtok($name, ' ');
-            $candidates = array_values(array_filter(
-                $this->like('full_name', $first, 'after')->findAll(),
-                static fn ($p) => $norm($p['full_name'] ?? '') === $name
-            ));
-        }
-        if ($candidates === []) {
             return null;
         }
 
-        $sameAge    = static fn ($p) => $age !== null && $age !== '' && (string) ($p['age'] ?? '') === (string) $age;
-        $sameGender = static fn ($p) => $gender !== '' && strcasecmp((string) ($p['gender'] ?? ''), $gender) === 0;
+        $now        = date('Y-m-d H:i:s');
+        $hasAge     = $age !== null && $age !== '';
+        $ageFits    = static fn ($p) => PatientName::agesFit($p['age'] ?? null, $p['created_at'] ?? null, $age, $now)
+                                     || PatientName::agesFit($p['age'] ?? null, $p['updated_at'] ?? null, $age, $now);
+        $sexClash   = static fn ($p) => $gender !== '' && trim((string) ($p['gender'] ?? '')) !== ''
+                                     && strcasecmp((string) $p['gender'], $gender) !== 0;
         $sameReach  = static fn ($p) => ($email !== '' && strcasecmp(trim((string) ($p['email'] ?? '')), $email) === 0)
                                      || ($phone !== '' && trim((string) ($p['phone'] ?? '')) === $phone);
+        $sameMi     = static fn ($p) => $key['mi'] !== '' && PatientName::key((string) $p['full_name'])['mi'] === $key['mi'];
 
-        foreach ([
-            static fn ($p) => $sameAge($p) && $sameGender($p),
-            $sameAge,
-            $sameReach,
-        ] as $test) {
-            foreach ($candidates as $p) {
-                if ($test($p)) {
-                    return $p;
-                }
-            }
+        $fit = array_values(array_filter($candidates, static fn ($p) =>
+            !$sexClash($p)
+            && $ageFits($p)
+            && (($hasAge && trim((string) ($p['age'] ?? '')) !== '') || $sameReach($p))
+        ));
+        if ($fit === []) {
+            return null;
         }
 
-        return null;
+        // Best first: same contact, same middle initial, then the newest record.
+        usort($fit, static fn ($a, $b) =>
+            [$sameReach($b), $sameMi($b), (string) ($b['updated_at'] ?? '')]
+            <=> [$sameReach($a), $sameMi($a), (string) ($a['updated_at'] ?? '')]);
+
+        return $fit[0];
     }
 
     /**

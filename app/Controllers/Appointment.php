@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PatientName;
 use App\Models\AppointmentModel;
 use App\Models\ServiceModel;
 use App\Models\NotificationModel;
@@ -105,7 +106,6 @@ class Appointment extends BaseController
             'appointment_time' => 'required|regex_match[/^\d{2}:\d{2}$/]',
             'email'            => 'required|valid_email|max_length[100]',
             'phone'            => 'required|min_length[10]|max_length[20]',
-            'full_name'        => 'required|min_length[2]|max_length[150]',
             'age'              => 'required|is_natural_no_zero|less_than_equal_to[130]',
             'gender'           => 'required|in_list[Male,Female,Other]',
             'other_requests'   => 'permit_empty|max_length[1000]',
@@ -114,6 +114,13 @@ class Appointment extends BaseController
 
         if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        // Last, First, M.I., Suffix → one name, the same way every time,
+        // so the patient's visits can be matched later.
+        [$fullName, $nameError] = PatientName::fromRequest($this->request, 'full_name');
+        if ($nameError !== null) {
+            return redirect()->back()->withInput()->with('errors', ['full_name' => $nameError]);
         }
 
         // "Not sure which test" books a visit with no services; staff
@@ -181,7 +188,7 @@ class Appointment extends BaseController
                 'reference_number' => $reference,
                 'appointment_date' => $date,
                 'appointment_time' => $time,
-                'full_name'        => trim((string) $this->request->getPost('full_name')),
+                'full_name'        => $fullName,
                 'age'              => (int) $this->request->getPost('age'),
                 'gender'           => (string) $this->request->getPost('gender'),
                 'email'            => $account['email'],

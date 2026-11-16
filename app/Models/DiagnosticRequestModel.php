@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Libraries\PatientName;
 use CodeIgniter\Model;
 
 /**
@@ -312,33 +313,46 @@ class DiagnosticRequestModel extends Model
 
     /**
      * Earlier requests of one type for this patient that hold a result,
-     * newest first. Matched on the patient code, or on name + sex for
-     * rows without one (age changes between visits, so it is ignored).
+     * newest first. See samePatient() for what counts as the same person.
      */
     public function patientHistory(array $row, string $type): array
     {
-        $code   = trim((string) ($row['patient_code'] ?? ''));
-        $hasCode = $code !== '' && strtoupper($code) !== 'N/A';
+        $code    = trim((string) ($row['patient_code'] ?? ''));
+        $hasCode = self::validCode($code);
+        $words   = explode(' ', PatientName::key((string) $row['patient_name'])['base']);
+        $last    = (string) end($words);
 
-        $builder = $this->db->table($this->table)
-            ->where('type', $type)
+        $builder = $this->db->table($this->table);
+        $builder->where('type', $type)
             ->where('id !=', (int) $row['id'])
-            ->where('status !=', self::STATUS_CANCELLED)
-            ->groupStart()
-                ->groupStart()
-                    ->where('patient_name', (string) $row['patient_name'])
-                    ->where('gender', $row['gender'] ?? null);
-        if ($hasCode) {
+            ->where('status !=', self::STATUS_CANCELLED);
+
+        // Only records before this one: opening an older visit must not
+        // list newer visits as "earlier". Same-day records go by id.
+        $date = (string) ($row['request_date'] ?? '');
+        if ($date !== '') {
             $builder->groupStart()
-                        ->where('patient_code', null)
-                        ->orWhere('patient_code', '')
-                        ->orWhere('patient_code', 'N/A')
-                        ->orWhere('patient_code', $code)
+                        ->where('request_date <', $date)
+                        ->orGroupStart()
+                            ->where('request_date', $date)
+                            ->where('id <', (int) $row['id'])
+                        ->groupEnd()
                     ->groupEnd();
+        } else {
+            $builder->where('id <', (int) $row['id']);
         }
-        $builder->groupEnd();
+
+        // Candidates: same code, or a name sharing the last word. The
+        // real decision is samePatient(), below.
+        $builder->groupStart();
+        if ($last !== '') {
+            $builder->like('patient_name', $last);
+        }
         if ($hasCode) {
             $builder->orWhere('patient_code', $code);
+        }
+        if ($last === '' && !$hasCode) {
+            return [];
         }
 
         $rows = $builder->groupEnd()
@@ -346,9 +360,42 @@ class DiagnosticRequestModel extends Model
             ->orderBy('id', 'DESC')
             ->get()->getResultArray();
 
+        $rows = array_values(array_filter($rows, static fn ($r) => self::samePatient($r, $row)));
+
         $withResult = array_flip($this->idsWithResult(array_column($rows, 'id'), $type));
 
         return array_values(array_filter($rows, static fn ($r) => isset($withResult[(int) $r['id']])));
+    }
+
+    /**
+     * Are two requests for the same person?
+     *  - Both carry a patient code: the codes decide, names aside (a typo
+     *    in one visit's name doesn't split the history; two different
+     *    codes are two people even with the same name).
+     *  - Otherwise the name must match by PatientName::same() (spelling,
+     *    case and accents aside; suffix and middle initial must agree),
+     *    the sex must not clash, and the ages must fit the time between
+     *    the visits, which tells a parent from a child of the same name.
+     */
+    public static function samePatient(array $a, array $b): bool
+    {
+        $ca = trim((string) ($a['patient_code'] ?? ''));
+        $cb = trim((string) ($b['patient_code'] ?? ''));
+        if (self::validCode($ca) && self::validCode($cb)) {
+            return strcasecmp($ca, $cb) === 0;
+        }
+
+        $ga = trim((string) ($a['gender'] ?? ''));
+        $gb = trim((string) ($b['gender'] ?? ''));
+
+        return PatientName::same((string) ($a['patient_name'] ?? ''), (string) ($b['patient_name'] ?? ''))
+            && ($ga === '' || $gb === '' || strcasecmp($ga, $gb) === 0)
+            && PatientName::agesFit($a['age'] ?? null, $a['request_date'] ?? null, $b['age'] ?? null, $b['request_date'] ?? null);
+    }
+
+    private static function validCode(string $code): bool
+    {
+        return $code !== '' && strtoupper($code) !== 'N/A';
     }
 
     /**

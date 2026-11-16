@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\PatientName;
 use App\Models\PatientAccountModel;
 
 /**
@@ -99,7 +100,7 @@ class PatientAccount extends BaseController
             return $blocked;
         }
 
-        $fullName = trim(preg_replace('/\s+/', ' ', (string) $this->request->getPost('full_name')));
+        [$fullName, $nameError] = PatientName::fromRequest($this->request, 'full_name');
         $contact  = trim((string) $this->request->getPost('contact_number'));
         $email    = PatientAccountModel::normaliseEmail((string) $this->request->getPost('email'));
         $password = (string) $this->request->getPost('password');
@@ -108,13 +109,22 @@ class PatientAccount extends BaseController
         $back = fn (string $msg) => redirect()->to(base_url('appointment/account'))->withInput()
                                               ->with('error', $msg)->with('tab', 'signup');
 
-        if (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150 || !preg_match("/^[\\p{L}][\\p{L} .'-]*$/u", $fullName)) {
-            return $back('Enter your full name (letters only).');
+        if ($nameError !== null) {
+            return $back($nameError);
         }
+        if (mb_strlen($fullName) > 150) {
+            return $back('That name is too long.');
+        }
+        // Philippine mobile, stored as 09XXXXXXXXX. Accepts 0912…, 912… or +63912….
         $digits = preg_replace('/\D/', '', $contact);
-        if (strlen($digits) < 10 || strlen($digits) > 15 || !preg_match('/^\+?[\d\s()-]+$/', $contact)) {
-            return $back('Enter a valid contact number, e.g. 0912 345 6789.');
+        if (strlen($digits) === 12 && str_starts_with($digits, '63')) {
+            $digits = substr($digits, 2);
         }
+        $digits = ltrim($digits, '0');
+        if (!preg_match('/^9\d{9}$/', $digits)) {
+            return $back('Enter your mobile number after +63, e.g. 912 345 6789.');
+        }
+        $contact = '0' . $digits;
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
             return $back('Enter a valid email address.');
         }

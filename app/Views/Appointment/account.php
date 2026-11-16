@@ -70,17 +70,34 @@ $eye     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
                         </div>
 
                         <div class="pa-field">
-                            <label class="bk-label" for="su_name">Full name</label>
-                            <input class="bk-input" type="text" id="su_name" name="full_name" required maxlength="150"
-                                   value="<?= esc(old('full_name') ?? '', 'attr') ?>" placeholder="Juan Dela Cruz"
-                                   autocomplete="name" autocapitalize="words">
+                            <?= view('partials/name_fields', [
+                                'id'         => 'su_name',
+                                'legacy'     => 'full_name',
+                                'value'      => old('full_name') ?? '',
+                                'inputClass' => 'bk-input',
+                                'labelClass' => 'bk-label',
+                                'hint'       => 'Enter your name exactly as it appears on a valid ID.',
+                            ]) ?>
                         </div>
 
+                        <?php
+                        // Shown as "912 345 6789" after the fixed +63; posted as 09123456789.
+                        $oldMobile = preg_replace('/\D/', '', (string) (old('contact_number') ?? ''));
+                        $oldMobile = preg_replace('/^(63|0)/', '', $oldMobile);
+                        $oldMobile = strlen($oldMobile) === 10
+                            ? substr($oldMobile, 0, 3) . ' ' . substr($oldMobile, 3, 3) . ' ' . substr($oldMobile, 6)
+                            : $oldMobile;
+                        ?>
                         <div class="pa-field">
-                            <label class="bk-label" for="su_contact">Contact number</label>
-                            <input class="bk-input" type="tel" id="su_contact" name="contact_number" required maxlength="20"
-                                   value="<?= esc(old('contact_number') ?? '', 'attr') ?>" placeholder="0912 345 6789"
-                                   autocomplete="tel" inputmode="tel">
+                            <label class="bk-label" for="su_contact">Mobile number <span class="nf-req" aria-hidden="true">*</span></label>
+                            <div class="bk-phone pa-phone">
+                                <span class="pa-dial" aria-hidden="true"><small>PH</small> +63</span>
+                                <input type="tel" id="su_contact" required
+                                       value="<?= esc($oldMobile, 'attr') ?>" placeholder="912 345 6789"
+                                       autocomplete="tel-national" inputmode="numeric"
+                                       aria-label="Mobile number, Philippines +63">
+                            </div>
+                            <input type="hidden" name="contact_number" id="su_contact_post">
                         </div>
 
                         <div class="pa-field">
@@ -165,6 +182,13 @@ $eye     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 .pa-eye:hover { color: var(--bk-ink); background: var(--bk-page); }
 .pa-eye svg { width: 18px; height: 18px; }
 .pa-submit { width: 100%; margin-top: .4rem; }
+.pa-dial {
+    display: flex; align-items: center; gap: .4rem; padding: 0 .9rem;
+    border-right: 1px solid var(--bk-line); background: var(--bk-page);
+    font-weight: 500; color: var(--bk-ink); white-space: nowrap;
+}
+.pa-dial small { font-size: .75rem; font-weight: 600; letter-spacing: .04em; color: var(--bk-muted); }
+.pa-phone input { font-variant-numeric: tabular-nums; }
 .pa-switch { margin: 1rem 0 0; text-align: center; font-size: .875rem; color: var(--bk-muted); }
 .pa-switch button { padding: 0; border: 0; background: none; color: var(--bk-blue); font-weight: 600; cursor: pointer; }
 .pa-msg { margin: 0 0 1.1rem; padding: .75rem .9rem; border-radius: var(--bk-radius); font-size: .9rem; background: var(--bk-blue-soft); color: var(--bk-ink); }
@@ -202,15 +226,35 @@ $eye     = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
         });
     });
 
+    /* Mobile number after the fixed +63: digits only, shown as "912 345 6789".
+       A pasted 0912… or +63912… keeps just the 10 digits after it. */
+    var mobile     = document.getElementById('su_contact');
+    var mobilePost = document.getElementById('su_contact_post');
+    function mobileDigits() {
+        var d = mobile.value.replace(/\D/g, '');
+        if (d.length > 10 && d.indexOf('63') === 0) d = d.slice(2);
+        if (d.charAt(0) === '0') d = d.slice(1);
+        return d.slice(0, 10);
+    }
+    function formatMobile() {
+        var d = mobileDigits();
+        mobile.value = [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
+        mobilePost.value = d ? '0' + d : '';
+    }
+    mobile.addEventListener('input', formatMobile);
+    formatMobile();
+
     // Light client checks; the server re-checks everything.
     var signup = document.getElementById('paSignup');
     signup.addEventListener('submit', function (e) {
         var pw = document.getElementById('su_password').value, cf = document.getElementById('su_confirm').value;
         var msg = '';
-        var name = document.getElementById('su_name').value.trim();
-        var phoneDigits = document.getElementById('su_contact').value.replace(/\D/g, '');
-        if (name.length < 2) msg = 'Enter your full name.';
-        else if (phoneDigits.length < 10 || phoneDigits.length > 15) msg = 'Enter a valid contact number, e.g. 0912 345 6789.';
+        var last  = document.getElementById('su_name').value.trim();
+        var first = document.getElementById('su_nameFirst').value.trim();
+        formatMobile();
+        if (last === '') msg = 'Enter your last name.';
+        else if (first === '') msg = 'Enter your first name.';
+        else if (!/^9\d{9}$/.test(mobileDigits())) msg = 'Enter your mobile number after +63, e.g. 912 345 6789.';
         else if (!/\S+@\S+\.\S+/.test(document.getElementById('su_email').value)) msg = 'Enter a valid email address.';
         else if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) msg = 'Use at least 8 characters with both letters and numbers.';
         else if (pw !== cf) msg = 'The two passwords do not match.';

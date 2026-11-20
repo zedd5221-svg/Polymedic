@@ -1449,6 +1449,7 @@
         ['seg' => 'admin/diagnostic-requests', 'icon' => 'bi-file-earmark-medical', 'label' => 'Diagnostic Requests'],
         ['seg' => 'admin/billing',             'icon' => 'bi-receipt',              'label' => 'Billing'],
         ['seg' => 'admin/payments',            'icon' => 'bi-credit-card-2-front',  'label' => 'Payments'],
+        ['seg' => 'admin/transactions',        'icon' => 'bi-journal-text',         'label' => 'Transactions'],
         ['seg' => 'admin/patients',            'icon' => 'bi-people-fill',          'label' => 'Patients'],
         ['seg' => 'admin/services',            'icon' => 'bi-grid-3x3-gap-fill',    'label' => 'Services'],
 

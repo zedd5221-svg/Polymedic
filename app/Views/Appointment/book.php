@@ -2,7 +2,7 @@
 
 <?= $this->section('AppointmentContent') ?>
 
-<link href="<?= base_url('assets/css/patient-booking.css') ?>" rel="stylesheet">
+<link href="<?= base_url('assets/css/patient-booking.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/patient-booking.css') ?: '1' ?>" rel="stylesheet">
 <style>
 .bk-account { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .bk-account form { margin: 0; }
@@ -105,6 +105,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
     // Only active services are bookable.
     $active   = static fn ($rows) => array_values(array_filter((array) $rows, static fn ($s) => (int) ($s['is_active'] ?? 0) === 1));
+    helper('service_names');
     $lists    = ['lab' => $active($labServices ?? []), 'xray' => $active($xrayServices ?? [])];
     foreach ($lists as &$rowsRef) {
         usort($rowsRef, static fn ($a, $b) => strcasecmp((string) $a['service_name'], (string) $b['service_name']));
@@ -380,7 +381,8 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                                 <?php if ($desc !== ''): ?>
                                     <button type="button" class="bk-svc-info" aria-expanded="false" aria-controls="def_<?= $id ?>"
                                             aria-label="<?= esc('What is ' . $name . '?', 'attr') ?>" title="What is this?"><?= $icon['info'] ?></button>
-                                    <p class="bk-svc-def" id="def_<?= $id ?>" hidden><?= esc($desc) ?></p>
+                                    <?php $full = service_full_name($name); ?>
+                                    <p class="bk-svc-def" id="def_<?= $id ?>" hidden><?php if ($full !== ''): ?><strong class="bk-svc-full"><?= esc($name) ?> <span>(<?= esc($full) ?>)</span></strong><?php endif; ?><?= esc($desc) ?></p>
                                 <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>

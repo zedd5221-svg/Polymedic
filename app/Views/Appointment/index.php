@@ -43,6 +43,7 @@ $mapUrl  = 'https://www.google.com/maps/place/Cotabato+Polymedic+and+Diagnostic+
  * Names are compared without spaces/punctuation, then without the part in
  * brackets; ALIASES covers menu names that are spelled differently.
  */
+helper('service_names');
 $infoKey = static fn (string $s): string => preg_replace('/[^a-z0-9]/', '', strtolower($s));
 $infoMap = [];
 foreach ($serviceInfo ?? [] as $svcName => $desc) {
@@ -183,6 +184,36 @@ $countTests = static function (array $panel): int {
         gap: 1rem;
         min-height: var(--pm-nav-h);
     }
+    .pm-nav { transition: background-color .25s ease, border-color .25s ease, box-shadow .25s ease; }
+
+    /* Menu links (desktop) */
+    .pm-nav-menu { display: flex; align-items: center; gap: .25rem; margin: 0 auto; padding: 0; list-style: none; }
+    .pm .pm-nav-menu a {
+        display: inline-flex; align-items: center; min-height: 40px; padding: 0 .95rem;
+        border-radius: 999px; font-size: .9375rem; font-weight: 500; color: var(--pm-text); text-decoration: none;
+        transition: background-color .15s ease, color .15s ease;
+    }
+    .pm .pm-nav-menu a:hover { background: var(--pm-page); color: var(--pm-ink); }
+    @media (max-width: 991.98px) { .pm-nav-menu { display: none; } }
+
+    /* Over the hero photo (top of the page): clear background, white text.
+       The hero slides up under it; once you scroll it becomes the white bar. */
+    .pm-nav.is-over { margin-bottom: calc(-1 * var(--pm-nav-h)); }
+    .pm-nav.is-over:not(.is-solid) {
+        background: transparent;
+        border-bottom-color: rgba(255,255,255,.14);
+        -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+    .pm-nav.is-over:not(.is-solid) .pm-brand img { padding: 3px; border-radius: 50%; background: #fff; }
+    .pm-nav.is-over:not(.is-solid) .pm-brand-name { color: #fff; }
+    .pm-nav.is-over:not(.is-solid) .pm-brand-tag { color: rgba(255,255,255,.75); }
+    .pm .pm-nav.is-over:not(.is-solid) .pm-nav-menu a { color: rgba(255,255,255,.9); }
+    .pm .pm-nav.is-over:not(.is-solid) .pm-nav-menu a:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .pm-nav.is-over:not(.is-solid) .pm-nav-signin { color: #fff; }
+    .pm-nav.is-over:not(.is-solid) .pm-nav-signin:hover { background: rgba(255,255,255,.12); }
+    .pm-nav.is-over:not(.is-solid) .pm-btn-primary { box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 8px 18px -8px rgba(0,0,0,.45); }
+    .pm-nav.is-solid { box-shadow: 0 6px 20px -16px rgba(10,43,78,.35); }
+    .pm-nav.is-over ~ .pm-start .pm-start-band { padding-top: calc(var(--pm-nav-h) + clamp(3rem, 7vw, 5rem)); }
     .pm-nav .pm-brand {
         display: flex;
         align-items: center;
@@ -321,8 +352,7 @@ $countTests = static function (array $panel): int {
         scroll-margin-top: var(--pm-nav-h);
     }
     .pm-section-head { max-width: 640px; margin-bottom: 1.75rem; }
-    .pm-section-head h2,
-    .pm-howto h2 {
+    .pm-section-head h2 {
         margin: 0 0 .5rem;
         font-size: clamp(1.75rem, 4vw, 2.5rem);
         font-weight: 700;
@@ -553,21 +583,58 @@ $countTests = static function (array $panel): int {
     .pm-test:hover svg, .pm-test[aria-expanded="true"] svg { color: var(--pm-blue); }
     .pm-test[aria-expanded="true"] .pm-test-label { color: var(--pm-blue); font-weight: 600; }
     .pm-test:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: 2px; border-radius: 4px; }
+    /* Definition card: grows open (0fr -> 1fr rows), card fades and lifts in,
+       a caret points at the test that was tapped. */
     .pm-def {
-        grid-column: 2; display: flex; align-items: flex-start; gap: .75rem;
-        padding: .75rem 1rem; border-left: 3px solid var(--pm-blue); border-radius: 0 var(--pm-radius) var(--pm-radius) 0;
-        background: var(--pm-blue-soft);
+        grid-column: 2; display: grid; grid-template-rows: 0fr; opacity: 0;
+        transition: grid-template-rows .32s cubic-bezier(.23, 1, .32, 1), opacity .2s ease;
     }
     .pm-def[hidden] { display: none; }
-    .pm-def > div { flex: 1; min-width: 0; }
-    .pm-def strong { display: block; color: var(--pm-ink); font-size: .9375rem; }
-    .pm-def p { margin: .2rem 0 0; font-size: .9375rem; line-height: 1.55; color: var(--pm-text); }
-    .pm-def-close {
-        display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; margin: -.25rem -.4rem 0 0;
-        border: 0; border-radius: 50%; background: transparent; color: var(--pm-muted); cursor: pointer;
+    .pm-def.is-open { grid-template-rows: 1fr; opacity: 1; }
+    .pm-def-clip { min-height: 0; overflow: hidden; padding: 9px 2px 4px; margin: -9px -2px -4px; }
+    .pm-def-card {
+        position: relative; display: flex; align-items: flex-start; gap: .875rem;
+        padding: 1rem 1rem 1.05rem; border: 1px solid #d6e2f8; border-radius: 12px;
+        background: linear-gradient(180deg, #f3f7fe 0%, #fff 100%);
+        box-shadow: 0 12px 28px -20px rgba(10, 43, 78, .45);
+        transform: translateY(-6px); transition: transform .32s cubic-bezier(.23, 1, .32, 1);
     }
-    .pm-def-close:hover { background: rgba(1, 72, 202, .1); color: var(--pm-ink); }
+    .pm-def.is-open .pm-def-card { transform: none; }
+    .pm-def-card::before {   /* caret */
+        content: ""; position: absolute; top: -7px; left: var(--caret-x, 1.5rem);
+        width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+        border: 1px solid #d6e2f8; border-right: 0; border-bottom: 0; border-radius: 3px 0 0 0;
+        background: #f3f7fe; transition: left .28s cubic-bezier(.23, 1, .32, 1);
+    }
+    .pm-def-icon {
+        display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px;
+        background: var(--pm-blue); color: #fff; box-shadow: 0 6px 14px -8px rgba(1, 72, 202, .8);
+    }
+    .pm-def-icon svg { width: 18px; height: 18px; }
+    .pm-def-body { flex: 1; min-width: 0; }
+    .pm-def-body.is-swap { animation: pmDefSwap .24s cubic-bezier(.23, 1, .32, 1); }
+    .pm-def strong { display: block; color: var(--pm-ink); font-size: 1rem; font-weight: 700; line-height: 1.3; }
+    .pm-def-full {
+        display: block; margin-top: .15rem; font-size: .8125rem; font-weight: 600; letter-spacing: .01em;
+        color: var(--pm-blue);
+    }
+    .pm-def-full:empty { display: none; }
+    .pm-def p { margin: .5rem 0 0; font-size: .9375rem; line-height: 1.6; color: var(--pm-text); max-width: 68ch; }
+    .pm-def-close {
+        display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; margin: -.35rem -.4rem 0 0;
+        border: 0; border-radius: 50%; background: transparent; color: var(--pm-muted); cursor: pointer;
+        transition: background-color .15s ease, color .15s ease, transform .15s ease;
+    }
+    .pm-def-close:hover { background: rgba(1, 72, 202, .08); color: var(--pm-ink); }
+    .pm-def-close:active { transform: scale(.92); }
+    .pm-def-close:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: 1px; }
     .pm-def-close svg { width: 16px; height: 16px; }
+    @keyframes pmDefSwap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+        .pm-def, .pm-def-card, .pm-def-card::before { transition: none; }
+        .pm-def-card { transform: none; }
+        .pm-def-body.is-swap { animation: none; }
+    }
     .pm-tip {
         display: flex; gap: .625rem; align-items: flex-start; margin: 0 0 1rem;
         padding: .875rem 1rem; border-radius: var(--pm-radius); background: var(--pm-blue-soft);
@@ -664,34 +731,137 @@ $countTests = static function (array $panel): int {
     }
 
     /* =========================================================
-       How it works
+       Have an appointment with us: the clinic photo, a title, and a
+       two-panel card that overlaps the photo (what you need on the
+       left, the step-by-step on the right)
        ========================================================= */
-    .pm-howto { padding: clamp(3rem, 8vw, 5.5rem) 0; background: var(--pm-white); scroll-margin-top: var(--pm-nav-h); }
-    .pm-howto .pm-intro { margin: 0 0 1.75rem; max-width: 36em; font-size: 1.0625rem; line-height: 1.6; color: var(--pm-muted); }
-    .pm-steps { margin: 0 0 1.75rem; padding: 0; list-style: none; counter-reset: step; }
-    .pm-steps li { position: relative; padding: 0 0 1.5rem 3.25rem; counter-increment: step; line-height: 1.55; }
-    .pm-steps li::before {
-        content: counter(step);
-        position: absolute; left: 0; top: -.15rem;
-        display: grid; place-items: center;
-        width: 2.125rem; height: 2.125rem;
-        border-radius: 50%;
-        background: var(--pm-blue);
+    .pm-start { background: var(--pm-white); scroll-margin-top: var(--pm-nav-h); }
+    .pm-start-band {
+        position: relative;
+        padding: clamp(3.5rem, 8vw, 5.5rem) 0 clamp(10rem, 18vw, 13.5rem);
+        text-align: center;
         color: #fff;
-        font-weight: 700;
-        font-size: .9375rem;
+        background:
+            linear-gradient(180deg, rgba(10,43,78,.84) 0%, rgba(12,58,104,.76) 60%, rgba(1,72,202,.58) 100%),
+            url('<?= base_url() ?>assets/images/bg.png') center 42% / cover no-repeat;
     }
-    .pm-steps li:not(:last-child)::after {
+    /* White sweep that rises to the right, behind the card */
+    .pm-start-band::after {
         content: "";
-        position: absolute; left: 1.0625rem; top: 2.25rem; bottom: .25rem;
-        width: 2px;
+        position: absolute; left: 0; right: 0; bottom: -1px;
+        height: clamp(4.5rem, 10vw, 8rem);
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 120V98C340 116 880 82 1440 6V120Z'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat;
+        pointer-events: none;
+    }
+    .pm .pm-start-title {
+        margin: 0 0 .85rem;
+        font-size: clamp(2rem, 5vw, 3rem);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -.025em;
+        color: #fff;
+        text-wrap: balance;
+    }
+    .pm .pm-start-link { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; margin-top: 1rem; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: rgba(255,255,255,.45); text-underline-offset: 4px; }
+    .pm .pm-start-link:hover { text-decoration-color: #fff; }
+    .pm-start-link svg { width: 16px; height: 16px; }
+    .pm-start-sub { margin: 0 auto; max-width: 34em; font-size: clamp(1rem, 2vw, 1.1875rem); line-height: 1.6; color: rgba(255,255,255,.88); }
+
+    .pm-start-body { position: relative; z-index: 2; margin-top: calc(-1 * clamp(7rem, 13vw, 10rem)); padding-bottom: clamp(3.5rem, 8vw, 5.5rem); }
+    .pm-start-card {
+        display: grid;
+        grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+        overflow: hidden;
+        border-radius: 15px;
+        background: var(--pm-white);
+        box-shadow: 0 32px 70px -30px rgba(10,43,78,.4), 0 0 0 1px var(--pm-line);
+    }
+    .pm-start-aside { display: flex; flex-direction: column; padding: 0; background: var(--pm-page); }
+    .pm-start-main  { padding: clamp(1.5rem, 3.2vw, 2.5rem); }
+    .pm-start-card .pm-start-main h3 { margin-bottom: 1.25rem; }
+    .pm-start-card h3 { margin: 0 0 .6rem; font-size: clamp(1.375rem, 2.4vw, 1.625rem); font-weight: 700; letter-spacing: -.015em; }
+    .pm-start-lead { margin: 0 0 1.5rem; font-size: .9375rem; line-height: 1.6; color: var(--pm-muted); }
+
+    /* Need any help? Three contact columns, then the photo + map */
+    .pm-help { margin: 0; padding: clamp(1.5rem, 3.2vw, 2.5rem) clamp(1.5rem, 3.2vw, 2.5rem) 1.6rem; }
+    .pm .pm-help-title { margin: 0 0 .4rem; font-size: clamp(1.375rem, 2.4vw, 1.625rem); font-weight: 700; letter-spacing: -.01em; color: var(--pm-ink); text-transform: none; }
+    .pm-help-sub { margin: 0 0 1.15rem; font-size: .875rem; line-height: 1.55; color: var(--pm-muted); }
+    .pm-help-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+    .pm-help-cols li { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; min-width: 0; }
+    .pm-help-ic { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--pm-blue); color: #fff; }
+    .pm-help-ic svg { width: 18px; height: 18px; }
+    .pm .pm-help-cols a { font-size: .8125rem; font-weight: 600; line-height: 1.45; color: var(--pm-text); text-decoration: none; overflow-wrap: break-word; }
+    .pm .pm-help-cols a:hover { color: var(--pm-blue); text-decoration: underline; text-underline-offset: 3px; }
+
+    /* Photo of the building stacked on the map, edge to edge, filling the rest of the column */
+    .pm-place { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; margin: 0; }
+    .pm-place-photo {
+        position: relative; margin: 0; aspect-ratio: 2 / 1; overflow: hidden;
         background: var(--pm-blue-soft);
     }
-    .pm-steps strong { display: block; font-weight: 600; color: var(--pm-ink); }
-    .pm-steps span { font-size: .96875rem; color: var(--pm-muted); }
-    .pm-howto .pm-illustration { display: block; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 50%; }
-    @media (max-width: 991.98px) { .pm-howto .pm-illustration { max-width: 280px; } }
-    @media (max-width: 575.98px) { .pm-howto .pm-actions-row .pm-btn { width: 100%; } }
+    .pm-place-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 40% 60%; transition: transform .6s cubic-bezier(.23, 1, .32, 1); }
+    .pm-place:hover .pm-place-photo img { transform: scale(1.03); }
+    .pm-place-photo::after {   /* soft fade so the tag reads on any part of the photo */
+        content: ""; position: absolute; inset: auto 0 0; height: 55%;
+        background: linear-gradient(to top, rgba(10, 43, 78, .55), transparent);
+    }
+    .pm-place-photo figcaption { position: absolute; z-index: 1; left: .75rem; bottom: .7rem; right: .75rem; }
+    .pm-place-tag {
+        display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .75rem .4rem .6rem;
+        border-radius: 999px; background: rgba(255, 255, 255, .94); color: var(--pm-ink);
+        font-size: .8125rem; font-weight: 600; box-shadow: 0 6px 16px -8px rgba(10, 43, 78, .5);
+        backdrop-filter: blur(6px);
+    }
+    .pm-place-tag svg { width: 14px; height: 14px; color: #0f9c84; }
+    .pm-place-hit { position: absolute; inset: 0; z-index: 2; }
+    .pm-map {
+        position: relative; flex: 1 1 auto; min-height: 240px; overflow: hidden;
+        background: var(--pm-blue-soft);
+    }
+    @media (prefers-reduced-motion: reduce) { .pm-place-photo img { transition: none; } .pm-place:hover .pm-place-photo img { transform: none; } }
+    .pm-map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+    /* The whole map is one link to the clinic in Google Maps */
+    .pm-map-link { position: absolute; inset: 0; z-index: 1; display: flex; align-items: flex-end; justify-content: flex-start; padding: .75rem; text-decoration: none; }
+    .pm-map-link:focus-visible { outline: 3px solid var(--pm-teal); outline-offset: -3px; }
+    .pm-map-chip {
+        display: inline-flex; align-items: center; gap: .4rem;
+        padding: .5rem .85rem; border-radius: 999px;
+        background: #fff; color: var(--pm-ink); font-size: .8125rem; font-weight: 600;
+        box-shadow: 0 6px 16px -6px rgba(10,43,78,.35);
+        transition: background-color .15s ease, color .15s ease, transform .2s ease;
+    }
+    .pm-map-chip svg { width: 15px; height: 15px; color: var(--pm-blue); }
+    .pm-map-link:hover .pm-map-chip { background: var(--pm-blue); color: #fff; transform: translateY(-1px); }
+    .pm-map-link:hover .pm-map-chip svg { color: #fff; }
+    @media (max-width: 420px) { .pm-help-cols { grid-template-columns: 1fr; } .pm-help-cols li { flex-direction: row; align-items: center; } }
+
+    /* Step by step */
+    .pm-st-signed { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 1.4rem; padding: .8rem 1rem; border-radius: 14px; background: var(--pm-teal-soft); color: #0f5e58; font-size: .9375rem; line-height: 1.5; }
+    .pm-st-signed svg { width: 18px; height: 18px; flex: none; margin-top: 2px; stroke-width: 3; }
+    .pm-st-group + .pm-st-group { margin-top: 1.6rem; }
+    .pm .pm-st-group h4 { margin: 0 0 .95rem; font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pm-muted); }
+    .pm-st { margin: 0; padding: 0; list-style: none; }
+    .pm-st li { position: relative; display: grid; grid-template-columns: 2.25rem 1fr; gap: .9rem; padding-bottom: 1.2rem; }
+    .pm-st li:last-child { padding-bottom: 0; }
+    .pm-st li:not(:last-child)::after { content: ""; position: absolute; left: calc(1.125rem - 1px); top: 2.5rem; bottom: .35rem; width: 2px; background: var(--pm-line); }
+    .pm-st-dot { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--pm-blue-soft); color: var(--pm-blue); font-weight: 700; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+    .pm-st-group--first .pm-st-dot { background: var(--pm-blue); color: #fff; }
+    .pm-st li.is-done .pm-st-dot { background: var(--pm-teal); color: var(--pm-ink); }
+    .pm-st-dot svg { width: 16px; height: 16px; stroke-width: 3; }
+    .pm-st b { display: block; margin-top: .3rem; font-size: 1rem; line-height: 1.35; color: var(--pm-ink); }
+    .pm-st li > div > span { display: block; margin-top: .2rem; font-size: .9375rem; line-height: 1.6; color: var(--pm-muted); }
+    .pm-st small { display: block; margin-top: .6rem; padding: .6rem .8rem; border-radius: 12px; background: var(--pm-teal-soft); font-size: .875rem; line-height: 1.5; color: #0f766e; }
+    .pm-st-note { margin: 1.6rem 0 0; padding: .85rem 1rem; border-radius: 14px; background: var(--pm-page); font-size: .875rem; line-height: 1.6; color: var(--pm-text); }
+    .pm-st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.5rem; }
+
+    @media (max-width: 991.98px) {
+        .pm-start-card { grid-template-columns: 1fr; }
+        .pm-start-main { order: -1; }
+    }
+    @media (max-width: 575.98px) {
+        .pm-start-card { border-radius:10px}
+        .pm-st-actions .pm-btn { width: 100%; }
+    }
 
     /* =========================================================
        Footer
@@ -761,7 +931,7 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
 <div class="pm">
 
     <!-- Navbar -->
-    <nav class="pm-nav" aria-label="Main">
+    <nav class="pm-nav" id="pmNav" aria-label="Main">
         <div class="container pm-nav-inner">
             <a class="pm-brand" href="<?= base_url() ?>">
                 <img src="<?= base_url() ?>assets/images/logo4.png" alt="">
@@ -770,6 +940,11 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     <span class="pm-brand-tag">Diagnostic &amp; Laboratory Center</span>
                 </span>
             </a>
+            <ul class="pm-nav-menu">
+                <li><a href="#Tutorial">How to book</a></li>
+                <li><a href="#Services">Tests &amp; prices</a></li>
+                <li><a href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>">Call us</a></li>
+            </ul>
             <div class="pm-nav-right">
                 <?php if (! empty($account)): ?>
                     <a class="pm-account" href="<?= site_url('appointment/my') ?>" title="My appointments">
@@ -786,31 +961,145 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
             </div>
         </div>
     </nav>
+    <script>
+    /* Header sits clear over the photo at the top of the page, and turns into
+       the solid white bar once you scroll. Without JS it simply stays solid. */
+    (function () {
+        var nav = document.getElementById('pmNav');
+        if (!nav) return;
+        nav.classList.add('is-over');
+        var set = function () { nav.classList.toggle('is-solid', window.scrollY > 24); };
+        window.addEventListener('scroll', set, { passive: true });
+        set();
+    })();
+    </script>
 
-    <!-- Hero -->
-    <section class="Hero pm-hero">
-        <header class="hero-header">
+    <!-- Have an appointment with us -->
+    <?php
+    $ps = static fn (string $d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    $sIc = [
+        'mail'  => $ps('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+        'phone' => $ps('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
+        'id'    => $ps('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.5 1.8-2 3-2s2.4.5 3 2M14 10h4M14 14h3"/>'),
+        'check' => $ps('<path d="M20 6 9 17l-5-5"/>'),
+    ];
+    $signedIn = ! empty($account);
+    $codeMins = (int) \App\Models\PatientAccountModel::CODE_TTL;
+    $telRaw   = preg_replace('/[^0-9+]/', '', config('Clinic')->phone);
+    $stepGroups = [
+        [
+            'title' => 'First, your account (only once)', 'first' => true, 'start' => 1, 'steps' => [
+                ['Create your account', 'Tap Create account. Type your name, mobile number, Gmail address and a password.', ''],
+                ['Verify with the code sent to your Gmail', 'We email you a 6-digit code. Open the email, then type the code on the screen. It works for ' . $codeMins . ' minutes.', 'No email yet? Check your Spam or Promotions folder, or tap Send a new code.'],
+            ],
+        ],
+        [
+            'title' => 'Then, your appointment', 'first' => false, 'start' => 3, 'steps' => [
+                ['Choose your tests', 'Pick from the laboratory and X-ray lists. You can choose from both.', ''],
+                ['Pick a date and time', 'Open times are shown. Full or closed ones are greyed out.', ''],
+                ['Check and confirm', 'Review your details and the total, then confirm. You pay at the clinic, not online.', ''],
+            ],
+        ],
+    ];
+    ?>
+    <section id="Tutorial" class="pm-start" aria-labelledby="pmStartTitle">
+        <div class="pm-start-band">
             <div class="container">
-                <div class="pm-hero-inner">
-                    <h1>Book your lab test or X-ray online</h1>
-                    <p class="pm-hero-lead">
-                        Pick a date that suits you and skip the wait at the counter.
-                        Walk in on your scheduled day and we'll take it from there.
-                    </p>
-                    <a href="<?= $mapUrl ?>" target="_blank" rel="noopener" class="pm-address">
-                        <?= $icon['pin'] ?>
-                        Governor Gutierrez Ave, Cotabato City 9600
-                    </a>
-                    <div class="pm-actions">
-                        <a class="pm-btn pm-btn-inverse" href="<?= $bookUrl ?>"><?= $icon['cal'] ?>Book appointment</a>
-                        <a class="pm-btn pm-btn-ghost" href="#Services">View tests</a>
+                <h1 class="pm-start-title" id="pmStartTitle">Have An Appointment With Us</h1>
+                <p class="pm-start-sub">Create a free account with your Gmail first, then book your lab test or <span style="white-space:nowrap">X-ray</span> in a few minutes.</p>
+                <a class="pm-start-link" href="#Services">See all tests and prices<?= $icon['down'] ?></a>
+            </div>
+        </div>
+
+        <div class="pm-start-body">
+            <div class="container">
+                <div class="pm-start-card">
+
+                    <aside class="pm-start-aside" aria-labelledby="pmHelpTitle">
+                        <div class="pm-help">
+                            <h3 class="pm-help-title" id="pmHelpTitle">Need any help?</h3>
+                            <p class="pm-help-sub">Call or message us, or drop by the clinic. We'll help you book.</p>
+                            <ul class="pm-help-cols">
+                                <li>
+                                    <span class="pm-help-ic"><?= $sIc['phone'] ?></span>
+                                    <a href="tel:<?= esc($telRaw, 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>
+                                </li>
+                                <li>
+                                    <span class="pm-help-ic"><?= $sIc['mail'] ?></span>
+                                    <a href="mailto:<?= esc(config('Clinic')->email, 'attr') ?>"><?= esc(config('Clinic')->email) ?></a>
+                                </li>
+                                <li>
+                                    <span class="pm-help-ic"><?= $icon['pin'] ?></span>
+                                    <a href="<?= $mapUrl ?>" target="_blank" rel="noopener">Gov. Gutierrez Ave, Cotabato City</a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <!-- Where we are: the building, then a live map (a click opens Google Maps) -->
+                        <div class="pm-place">
+                        <figure class="pm-place-photo">
+                            <img src="<?= base_url('assets/images/clinic-front.jpg') ?>" width="1000" height="494" loading="lazy"
+                                 alt="Front of the PolyMedic building, a mint-green three-storey building on Gov. Gutierrez Avenue">
+                            <figcaption>
+                                <span class="pm-place-tag"><?= $icon['pin'] ?>Look for the mint-green building</span>
+                            </figcaption>
+                            <a class="pm-place-hit" href="<?= $mapUrl ?>" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
+                        </figure>
+                        <div class="pm-map">
+                            <iframe title="Map showing PolyMedic on Governor Gutierrez Avenue, Cotabato City"
+                                    src="https://www.google.com/maps?q=7.1978031,124.2438313&amp;z=16&amp;output=embed"
+                                    loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1" aria-hidden="true"></iframe>
+                            <a class="pm-map-link" href="<?= $mapUrl ?>" target="_blank" rel="noopener" aria-label="Open PolyMedic's location in Google Maps (opens in a new tab)">
+                                <span class="pm-map-chip"><?= $icon['pin'] ?>Open in Google Maps</span>
+                            </a>
+                        </div>
+                        </div>
+                    </aside>
+
+                    <div class="pm-start-main">
+                        <h3>How to book, step by step</h3>
+
+                        <?php if ($signedIn): ?>
+                            <p class="pm-st-signed"><?= $sIc['check'] ?><span>You're signed in as <strong><?= esc($account['email']) ?></strong>. Your account is ready, so you can go straight to choosing your tests.</span></p>
+                        <?php endif; ?>
+
+                        <?php foreach ($stepGroups as $g): ?>
+                            <div class="pm-st-group<?= $g['first'] ? ' pm-st-group--first' : '' ?>">
+                                <h4><?= esc($g['title']) ?></h4>
+                                <ol class="pm-st" start="<?= (int) $g['start'] ?>">
+                                    <?php foreach ($g['steps'] as $i => $s):
+                                        $n    = $g['start'] + $i;
+                                        $done = $signedIn && $g['first'];
+                                    ?>
+                                        <li<?= $done ? ' class="is-done"' : '' ?>>
+                                            <span class="pm-st-dot" aria-hidden="true"><?= $done ? $sIc['check'] : $n ?></span>
+                                            <div>
+                                                <b><?= esc($s[0]) ?><?= $done ? ' <span class="visually-hidden">(done)</span>' : '' ?></b>
+                                                <span><?= esc($s[1]) ?></span>
+                                                <?php if ($s[2] !== '' && ! $signedIn): ?><small><?= esc($s[2]) ?></small><?php endif; ?>
+                                            </div>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ol>
+                            </div>
+                        <?php endforeach; ?>
+
+                        <p class="pm-st-note">You can hold one appointment at a time. After your visit, you can book again once your results are ready.</p>
+
+                        <div class="pm-st-actions">
+                            <?php if ($signedIn): ?>
+                                <a class="pm-btn pm-btn-primary" href="<?= $bookUrl ?>"><?= $icon['cal'] ?>Book appointment</a>
+                                <a class="pm-btn pm-btn-outline" href="<?= site_url('appointment/my') ?>">My appointments</a>
+                            <?php else: ?>
+                                <a class="pm-btn pm-btn-primary" href="<?= site_url('appointment/account') ?>"><?= $sIc['mail'] ?>Create account</a>
+                                <a class="pm-btn pm-btn-outline" href="<?= site_url('appointment/account?tab=signin') ?>">I already have an account</a>
+                            <?php endif; ?>
+                        </div>
                     </div>
-                    <div class="pm-hero-link">
-                        <a class="pm-link" href="#Tutorial">How booking works</a>
-                    </div>
+
                 </div>
             </div>
-        </header>
+        </div>
     </section>
 
     <!-- Services -->
@@ -884,7 +1173,8 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                                     <li data-name="<?= esc($test) ?>">
                                         <?php if ($def !== ''): ?>
                                             <button type="button" class="pm-test" aria-expanded="false" aria-controls="<?= $gid ?>-def"
-                                                    data-def="<?= esc($def, 'attr') ?>"><span class="pm-test-label"><?= esc($test) ?></span><?= $icon['info'] ?></button>
+                                                    data-def="<?= esc($def, 'attr') ?>"
+                                                    data-full="<?= esc(service_full_name($test), 'attr') ?>"><span class="pm-test-label"><?= esc($test) ?></span><?= $icon['info'] ?></button>
                                         <?php else: ?>
                                             <span class="pm-test-label"><?= esc($test) ?></span>
                                         <?php endif; ?>
@@ -892,11 +1182,17 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                                 <?php endforeach; ?>
                             </ul>
                             <div class="pm-def" id="<?= $gid ?>-def" role="region" aria-live="polite" hidden>
-                                <div>
-                                    <strong data-def-title></strong>
-                                    <p data-def-text></p>
+                                <div class="pm-def-clip">
+                                    <div class="pm-def-card">
+                                        <span class="pm-def-icon"><?= $icon['info'] ?></span>
+                                        <div class="pm-def-body">
+                                            <strong data-def-title></strong>
+                                            <span class="pm-def-full" data-def-full></span>
+                                            <p data-def-text></p>
+                                        </div>
+                                        <button type="button" class="pm-def-close" aria-label="Close"><?= $icon['x'] ?></button>
+                                    </div>
                                 </div>
-                                <button type="button" class="pm-def-close" aria-label="Close"><?= $icon['x'] ?></button>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -957,29 +1253,6 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
         </div>
     </section>
 
-    <!-- How it works -->
-    <section id="Tutorial" class="Tutorial pm-howto">
-        <div class="container">
-            <div class="row g-5 align-items-center">
-                <div class="col-lg-6 order-lg-2">
-                    <img class="pm-illustration" src="<?= base_url() ?>assets/images/appointment2.png" alt="Patient booking an appointment on a phone" loading="lazy">
-                </div>
-                <div class="col-lg-6 order-lg-1">
-                    <h2>How to book an appointment</h2>
-                    <p class="pm-intro">It takes about two minutes. You'll get a confirmation once your booking is saved.</p>
-                    <ol class="pm-steps">
-                        <li><strong>Open the booking page</strong><span>Tap Book appointment anywhere on this page.</span></li>
-                        <li><strong>Choose A Service</strong><span>Pick the service you need.</span></li>
-                        <li><strong>Enter your details</strong><span>Add your personal information and any special requests.</span></li>
-                        <li><strong>Review and confirm</strong><span>Check everything is correct, then confirm your booking.</span></li>
-                    </ol>
-                    <div class="pm-actions-row">
-                        <a class="pm-btn pm-btn-primary" href="<?= $bookUrl ?>"><?= $icon['cal'] ?>Book appointment</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
 
     <footer class="pm-footer">
         <div class="container">
@@ -1187,21 +1460,57 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
     search.addEventListener('input', filter);
 
     /* ---------- "What is this?" definitions (one open at a time) ---------- */
-    function closeDefs() {
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function hideDef(box) {
+        if (box.hidden || !box.classList.contains('is-open')) return;
+        box.classList.remove('is-open');
+        if (reduceMotion) { box.hidden = true; return; }
+        clearTimeout(box._t);
+        box._t = setTimeout(function () { if (!box.classList.contains('is-open')) box.hidden = true; }, 340);
+    }
+    function closeDefs(except) {
         $$('.pm-test[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
-        $$('.pm-def').forEach(function (d) { d.hidden = true; });
+        $$('.pm-def').forEach(function (d) { if (d !== except) hideDef(d); });
+    }
+    function placeCaret(box, btn) {
+        var card = $('.pm-def-card', box);
+        var icon = btn.querySelector('svg') || btn;
+        var r = icon.getBoundingClientRect(), c = card.getBoundingClientRect();
+        var x = Math.max(18, Math.min(c.width - 18, r.left + r.width / 2 - c.left));
+        card.style.setProperty('--caret-x', x + 'px');
+    }
+    function fillDef(box, btn) {
+        $('[data-def-title]', box).textContent = btn.closest('li').getAttribute('data-name');
+        $('[data-def-full]', box).textContent  = btn.getAttribute('data-full') || '';
+        $('[data-def-text]', box).textContent  = btn.getAttribute('data-def');
+    }
+    function openDef(btn) {
+        var box = document.getElementById(btn.getAttribute('aria-controls'));
+        var wasShowing = box.classList.contains('is-open');
+        closeDefs(box);
+        clearTimeout(box._t);
+        fillDef(box, btn);
+        btn.setAttribute('aria-expanded', 'true');
+
+        if (wasShowing) {               /* another test in the same group: swap the text */
+            var body = $('.pm-def-body', box);
+            body.classList.remove('is-swap');
+            void body.offsetWidth;
+            body.classList.add('is-swap');
+            placeCaret(box, btn);
+            return;
+        }
+        box.hidden = false;
+        placeCaret(box, btn);
+        void box.offsetHeight;          /* start from the closed state, then animate open */
+        box.classList.add('is-open');
     }
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('.pm-test');
         if (btn) {
-            var wasOpen = btn.getAttribute('aria-expanded') === 'true';
-            closeDefs();
-            if (wasOpen) return;
-            var box = document.getElementById(btn.getAttribute('aria-controls'));
-            $('[data-def-title]', box).textContent = btn.closest('li').getAttribute('data-name');
-            $('[data-def-text]', box).textContent  = btn.getAttribute('data-def');
-            box.hidden = false;
-            btn.setAttribute('aria-expanded', 'true');
+            if (btn.getAttribute('aria-expanded') === 'true') { closeDefs(); return; }
+            openDef(btn);
             return;
         }
         if (e.target.closest('.pm-def-close')) {
@@ -1229,7 +1538,7 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
             entries.forEach(function (en) { en.isIntersecting ? visible.add(en.target) : visible.delete(en.target); });
             bar.classList.toggle('is-hidden', visible.size > 0);
         });
-        $$('.pm-hero .pm-btn-inverse, .pm-cta-band .pm-btn, .pm-howto .pm-btn, .pm-footer').forEach(function (el) { io.observe(el); });
+        $$('.pm-hero .pm-btn-inverse, .pm-cta-band .pm-btn, .pm-start .pm-btn, .pm-footer').forEach(function (el) { io.observe(el); });
     }
 
     filter(); // fill the per-view counts

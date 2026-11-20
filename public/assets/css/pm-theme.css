@@ -1342,7 +1342,7 @@ html body .pm-theme-switch:active .pts-thumb { scale: 0.97; }
         .av-card, .av-summary, .bl-panel, .chart-card, .appointments-card, .queue-card,
         .dx-card, .dx-panel, .inv-card, .kpi-board .kpi-card, .kpi-board .pipeline-card,
         .lab-card, .nc-panel, .ni-card, .ni-results, .pf-card, .pm-panel, .pt-panel, .sv-panel,
-        .rep-filters, .rep-kpis, .rp-card, .rp-filters, .rp-kpis, .tx-bar, .tx-card,
+        .rep-filters, .rep-kpis, .rp-card, .rp-filters, .rp-kpis, .tx-bar, .tx-card, .led-summary, .led-panel,
         .xv-card, .xv-dialog, .xv-empty, .bulk-modal
     ) {
         border-radius: 16px !important;
@@ -1357,7 +1357,7 @@ html body .pm-theme-switch:active .pts-thumb { scale: 0.97; }
         .av-card, .av-summary, .bl-panel, .chart-card, .appointments-card, .queue-card,
         .dx-card, .dx-panel, .inv-card, .kpi-board .kpi-card, .kpi-board .pipeline-card,
         .lab-card, .nc-panel, .ni-card, .ni-results, .pf-card, .pm-panel, .pt-panel, .sv-panel,
-        .rep-filters, .rep-kpis, .rp-card, .rp-filters, .rp-kpis, .tx-bar, .tx-card,
+        .rep-filters, .rep-kpis, .rp-card, .rp-filters, .rp-kpis, .tx-bar, .tx-card, .led-summary, .led-panel,
         .xv-card, .xv-dialog, .xv-empty, .bulk-modal
     ) {
         border-color: transparent !important;

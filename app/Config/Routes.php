@@ -289,6 +289,22 @@ $routes->group('receptionist/billing', ['filter' => 'auth:receptionist'], functi
 
 
 // ============================================================
+// TRANSACTIONS — read-only money ledger, shared controller
+// ============================================================
+$routes->group('admin/transactions', ['filter' => 'auth:admin'], function ($routes) {
+    $routes->get('/',      'Transactions::index');
+    $routes->get('export', 'Transactions::export');
+    $routes->get('print',  'Transactions::printLedger');
+});
+
+$routes->group('receptionist/transactions', ['filter' => 'auth:receptionist'], function ($routes) {
+    $routes->get('/',      'Transactions::index');
+    $routes->get('export', 'Transactions::export');
+    $routes->get('print',  'Transactions::printLedger');
+});
+
+
+// ============================================================
 // MY PROFILE — shared controller, one set of routes per role
 // ============================================================
 //

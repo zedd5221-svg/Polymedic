@@ -226,7 +226,7 @@ $generatedAt = date('F j, Y · g:i A');
 <body>
 
 <div class="toolbar">
-    <a href="<?= esc($paper['backUrl'], 'attr') ?>">← Back to reports</a>
+    <a href="<?= esc($paper['backUrl'], 'attr') ?>">← <?= esc($paper['backLabel'] ?? 'Back to reports') ?></a>
     <span class="spacer"></span>
     <?php if (isset($paper['annex'])): ?>
         <label><input type="checkbox" id="annexToggle" <?= $paper['annex'] ? 'checked' : '' ?>> <?= esc($paper['annexLabel'] ?? 'Include annex') ?></label>

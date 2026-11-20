@@ -2,7 +2,7 @@
 
 <?= $this->section('AppointmentContent') ?>
 
-<link href="<?= base_url('assets/css/patient-booking.css') ?>" rel="stylesheet">
+<link href="<?= base_url('assets/css/patient-booking.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/patient-booking.css') ?: '1' ?>" rel="stylesheet">
 
 <?php
     $emailSent = ! empty($emailSent ?? false);

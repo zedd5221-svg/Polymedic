@@ -48,7 +48,7 @@
 .bk *, .bk *::before, .bk *::after { box-sizing: border-box; }
 .bk h1, .bk h2, .bk h3 { color: var(--bk-ink); margin: 0; }
 .bk p { margin: 0; }
-.bk button { font: inherit; }
+.bk :where(button) { font: inherit; }   /* low specificity: .bk-btn and other button classes still set their weight/size */
 .bk [hidden] { display: none !important; }
 .bk-sr {
     position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -63,7 +63,7 @@
 .bk-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
     min-height: 48px; padding: 0 1.375rem;
-    border: 1px solid transparent; border-radius: var(--bk-radius);
+    border: 1px solid transparent; border-radius: var(--bk-radius); font-family: inherit;
     font-size: 1rem; font-weight: 600; line-height: 1;
     text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none;
     transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .1s ease;
@@ -478,6 +478,8 @@
     border-left: 3px solid var(--bk-blue); border-radius: 0 8px 8px 0; background: var(--bk-blue-soft);
     font-size: .875rem; line-height: 1.5; color: var(--bk-text);
 }
+.bk-svc-full { display: block; margin-bottom: .15rem; font-weight: 700; color: var(--bk-ink); }
+.bk-svc-full span { font-weight: 500; color: var(--bk-text); }
 .bk-note.is-tip { margin-bottom: 1rem; background: var(--bk-blue-soft); color: var(--bk-ink); }
 .bk-note.is-tip svg { color: var(--bk-blue); }
 .bk-i-inline {
@@ -847,3 +849,53 @@
 
 /* Clinic phone: one line, tap to call */
 .bk-tel { color: inherit; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Journey strip (account -> confirm email -> book) ----------
+   Shown on the account and verify pages so patients know where they are
+   before the 4-step booking wizard starts. */
+/* Same language as the booking wizard's stepper: done = teal check,
+   current = white pill with its icon and name, next = outlined icon.
+   A "Step n of 3" count sits at the right so phones still read progress. */
+.bk-journey { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0 0; }
+.bk-journey-rail { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.bk-journey-rail li { display: flex; align-items: center; flex: none; }
+.bk-journey .s {
+    display: flex; align-items: center; gap: .5rem;
+    font-size: .875rem; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.62);
+}
+/* Connector before every step but the first; it turns teal once the previous step is done */
+.bk-journey-rail li + li::before {
+    content: ""; width: clamp(1.25rem, 5vw, 3rem); height: 2px; margin: 0 .6rem; border-radius: 2px;
+    background: rgba(255,255,255,.2);
+}
+.bk-journey-rail li.is-done + li::before { background: var(--bk-teal); }
+
+.bk-journey .n {
+    display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,.28); color: rgba(255,255,255,.7);
+}
+.bk-journey .n svg { width: 16px; height: 16px; }
+
+.bk-journey .is-done .n { background: var(--bk-teal); border-color: var(--bk-teal); color: var(--bk-ink); }
+.bk-journey .is-done .s { color: rgba(255,255,255,.85); }
+
+/* Current: the step becomes a white pill holding its icon and name */
+.bk-journey .is-current .s {
+    gap: .55rem; padding: 3px 1rem 3px 3px; border-radius: 999px;
+    background: #fff; color: var(--bk-ink);
+    box-shadow: 0 0 0 4px rgba(255,255,255,.12), 0 8px 20px -10px rgba(0,0,0,.45);
+    animation: bkPill .45s cubic-bezier(.23, 1, .32, 1);
+}
+.bk-journey .is-current .n { width: 30px; height: 30px; border: 0; background: var(--bk-blue); color: #fff; }
+.bk-journey .is-current .n svg { width: 15px; height: 15px; }
+
+.bk-journey-count { flex: none; font-size: .8125rem; font-weight: 600; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+
+@keyframes bkPill { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bk-journey .is-current .s { animation: none; } }
+
+/* Phones: names only on the current pill; icons carry the rest */
+@media (max-width: 575.98px) {
+    .bk-journey-rail li:not(.is-current) .t { display: none; }
+    .bk-journey-rail li + li::before { width: 1.1rem; margin: 0 .4rem; }
+}

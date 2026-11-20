@@ -1279,6 +1279,7 @@
         'Financial' => [
             ['seg' => 'receptionist/billing',  'icon' => 'bi-receipt',        'label' => 'Billing'],
             ['seg' => 'receptionist/payments', 'icon' => 'bi-credit-card',    'label' => 'Payments'],
+            ['seg' => 'receptionist/transactions', 'icon' => 'bi-journal-text', 'label' => 'Transactions'],
             ['seg' => 'receptionist/reports',  'icon' => 'bi-bar-chart-fill', 'label' => 'Reports'],
         ],
         'Account' => [

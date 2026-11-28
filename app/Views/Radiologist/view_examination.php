@@ -32,7 +32,8 @@
         $radiologistName = trim((string) (session()->get('full_name') ?? ''));
     }
 
-    $interpretation = (string) ($examination['interpretation'] ?? '');
+    // One Findings / Impression text (older records also had a separate Findings).
+    $interpretation = \App\Models\DiagnosticRequestModel::xrayReportText($examination);
 
     $reportComplete = trim($interpretation) !== '';
 
@@ -419,7 +420,7 @@
                             <?php endif; ?>
 
                             <div class="xv-report-section">
-                                <h4 class="xv-report-label">Impression</h4>
+                                <h4 class="xv-report-label">Findings / Impression</h4>
                                 <div class="xv-report-body xv-report-body--impression">
                                     <?= trim($interpretation) !== ''
                                         ? nl2br(esc($interpretation))
@@ -487,24 +488,24 @@
                                 </div>
 
                                 <div class="xv-report-section">
-                                    <label class="xv-report-label" for="interpretationInput">Impression</label>
-                                    <p class="xv-report-hint">The conclusion, usually one or two lines.</p>
+                                    <label class="xv-report-label" for="interpretationInput">Findings / Impression</label>
+                                    <p class="xv-report-hint">What you see on the images, then your conclusion.</p>
                                     <textarea class="xv-textarea"
                                               id="interpretationInput"
                                               name="interpretation"
-                                              rows="4"
+                                              rows="8"
                                               data-required="1"
-                                              placeholder="e.g. No significant cardiopulmonary abnormality identified."><?= esc($interpretation) ?></textarea>
-                                    <p class="xv-field-hint" id="interpretationHint" hidden>Impression cannot be empty when completing the report.</p>
+                                              placeholder="e.g. Lungs are clear. Heart is not enlarged. No pleural effusion.&#10;&#10;No significant cardiopulmonary abnormality identified."><?= esc($interpretation) ?></textarea>
+                                    <p class="xv-field-hint" id="interpretationHint" hidden>Findings / Impression cannot be empty when completing the report.</p>
                                 </div>
                             </div>
 
                             <footer class="xv-report-foot">
                                 <p class="xv-report-note" id="xvReportNote">
                                     <?php if ($reportComplete): ?>
-                                        The impression is filled. You can complete this report or release it.
+                                        The findings / impression is filled. You can complete this report or release it.
                                     <?php else: ?>
-                                        Save a draft to keep working. Completing needs the Impression.
+                                        Save a draft to keep working. Completing needs the Findings / Impression.
                                     <?php endif; ?>
                                 </p>
 
@@ -1964,8 +1965,8 @@
 
         if (noteEl) {
             noteEl.textContent = okImpression
-                ? 'The impression is filled. You can complete this report or release it.'
-                : 'Save draft to keep working on this report. Complete requires the Impression to be filled.';
+                ? 'The findings / impression is filled. You can complete this report or release it.'
+                : 'Save draft to keep working on this report. Complete requires the Findings / Impression to be filled.';
         }
     }
 

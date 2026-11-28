@@ -1218,8 +1218,9 @@ class Admin extends BaseController
             'created_at'     => $row['created_at'] ?? null,
             'updated_at'     => $row['updated_at'] ?? null,
             'released_at'    => $row['released_at'] ?? null,
-            'findings'       => $row['findings'] ?? '',
-            'interpretation' => $row['interpretation'] ?? '',
+            // X-ray: one Findings / Impression text (sent as interpretation).
+            'findings'       => ($row['type'] ?? '') === 'xray' ? '' : ($row['findings'] ?? ''),
+            'interpretation' => ($row['type'] ?? '') === 'xray' ? DiagnosticRequestModel::xrayReportText($row) : ($row['interpretation'] ?? ''),
             'remarks'        => $row['remarks'] ?? '',
             'monitor'        => DiagnosticRequestModel::monitorStage($row),
         ];
@@ -1464,8 +1465,9 @@ class Admin extends BaseController
                 'created_at'     => $row['created_at'] ?? null,
                 'updated_at'     => $row['updated_at'] ?? null,
                 'released_at'    => $row['released_at'] ?? null,
-                'findings'       => $row['findings'] ?? '',
-                'interpretation' => $row['interpretation'] ?? '',
+                // X-ray: one Findings / Impression text (sent as interpretation).
+                'findings'       => ($row['type'] ?? '') === 'xray' ? '' : ($row['findings'] ?? ''),
+                'interpretation' => ($row['type'] ?? '') === 'xray' ? DiagnosticRequestModel::xrayReportText($row) : ($row['interpretation'] ?? ''),
                 'remarks'        => $row['remarks'] ?? '',
                 'patient_code'   => $row['patient_code'] ?? null,
                 'monitor'        => DiagnosticRequestModel::monitorStage($row),

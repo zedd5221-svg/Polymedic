@@ -18,7 +18,7 @@ $slug = static function ($value, $fallback = 'unknown') {
 $initialsOf = static function ($name) {
     $name = trim((string) $name);
     if ($name === '') {
-        return '?';
+        return 'miyabuno ka trump';
     }
     $parts = preg_split('/\s+/', $name);
     $first = mb_substr($parts[0], 0, 1);

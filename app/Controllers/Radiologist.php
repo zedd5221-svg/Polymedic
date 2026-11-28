@@ -452,6 +452,7 @@ class Radiologist extends BaseController
 
             $update = [
                 'interpretation' => $interpretation,
+                'findings'       => '',   // merged into the one Findings / Impression field
                 'status'         => $status,
             ];
             if (($comparison = $this->comparisonToSave($examination)) !== null) {
@@ -466,7 +467,7 @@ class Radiologist extends BaseController
             $model->update($id, $update);
 
             return redirect()->to($this->reportReturnUrl((int) $id))
-                            ->with('success', 'Draft saved. Complete it when the impression is filled.');
+                            ->with('success', 'Draft saved. Complete it when the findings / impression is filled.');
 
         } catch (\Exception $e) {
             log_message('error', 'Save draft error: ' . $e->getMessage());
@@ -506,11 +507,12 @@ class Radiologist extends BaseController
 
             if ($interpretation === '') {
                 return redirect()->to(base_url('radiologist/examination/view/' . $id))
-                                ->with('error', 'Cannot complete this report: Impression must not be empty. Use Save draft to keep working.');
+                                ->with('error', 'Cannot complete this report: Findings / Impression must not be empty. Use Save draft to keep working.');
             }
 
             $update = [
                 'interpretation' => $interpretation,
+                'findings'       => '',   // merged into the one Findings / Impression field
                 'status'         => 'completed',
             ];
             if (($comparison = $this->comparisonToSave($examination)) !== null) {
@@ -668,8 +670,9 @@ class Radiologist extends BaseController
         }
 
         $update = [];
-        if ($interpretation !== null && (string) $interpretation !== (string) ($examination['interpretation'] ?? '')) {
+        if ($interpretation !== null && trim((string) $interpretation) !== DiagnosticRequestModel::xrayReportText($examination)) {
             $update['interpretation'] = (string) $interpretation;
+            $update['findings']       = '';
         }
         if ($comparison !== null && $comparison !== (string) ($examination['comparison'] ?? '')) {
             $update['comparison'] = $comparison;
@@ -907,9 +910,9 @@ class Radiologist extends BaseController
                                 ->with('error', 'This result has already been released.');
             }
 
-            if (trim((string) ($examination['interpretation'] ?? '')) === '') {
+            if (DiagnosticRequestModel::xrayReportText($examination) === '') {
                 return redirect()->to(base_url('radiologist/examination/view/' . $id))
-                                ->with('error', 'Cannot release: Impression must be filled first.');
+                                ->with('error', 'Cannot release: Findings / Impression must be filled first.');
             }
 
             // Same order as the page: Save report first, then release.

@@ -49,7 +49,8 @@ class EmailJsMailer
                     'template_id'     => trim($templateId),
                     'user_id'         => $this->config->publicKey,
                     'accessToken'     => $this->config->privateKey,
-                    'template_params' => $params,
+                    // Caller params win, so a template can still set its own from_name.
+                    'template_params' => $params + ['from_name' => $this->config->fromName],
                 ],
             ]);
 

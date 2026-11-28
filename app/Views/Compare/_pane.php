@@ -29,7 +29,7 @@ $cmpLine = trim((string) ($col['comparison'] ?? ''));
 <?php endif; ?>
 
 <div class="cmp-pane-report">
-    <h3>Impression</h3>
+    <h3>Findings / Impression</h3>
     <p><?= $impression !== '' ? nl2br(esc($impression)) : '<span class="cmp-muted">Not written yet.</span>' ?></p>
     <?php if ($cmpLine !== '' && $cmpLine !== 'None available.'): ?>
         <p class="cmp-pane-cmp"><i class="bi bi-link-45deg" aria-hidden="true"></i> Compared with <?= esc(rtrim($cmpLine, '.')) ?></p>

@@ -434,7 +434,7 @@ $releasedOn = !empty($examination['released_at'])
     ? date('M j, Y g:i A', strtotime($examination['released_at']))
     : '—';
 
-$interpretation = trim((string) ($examination['interpretation'] ?? ''));
+$interpretation = \App\Models\DiagnosticRequestModel::xrayReportText($examination);
 $comparison     = trim((string) ($examination['comparison'] ?? ''));
 
 /*
@@ -604,11 +604,11 @@ $imageCount = count($imageUrls);
 
     <!-- ================= IMPRESSION ================= -->
     <div class="impression">
-        <p class="section-key">Impression</p>
+        <p class="section-key">Findings / Impression</p>
         <?php if ($interpretation !== ''): ?>
             <p class="section-body"><?= nl2br(esc($interpretation)) ?></p>
         <?php else: ?>
-            <p class="section-body placeholder">No impression recorded.</p>
+            <p class="section-body placeholder">No findings / impression recorded.</p>
         <?php endif; ?>
     </div>
 

@@ -858,6 +858,27 @@ class DiagnosticRequestModel extends Model
     // ================================================================
 
     /**
+     * An X-ray report is one text, "Findings / Impression", kept in the
+     * `interpretation` column. Older records still hold part of it in
+     * `findings`; this joins the two (findings first) so nothing is hidden.
+     * A save from the radiologist writes the joined text back to
+     * `interpretation` and clears `findings`.
+     */
+    public static function xrayReportText(array $row): string
+    {
+        $findings   = trim((string) ($row['findings'] ?? ''));
+        $impression = trim((string) ($row['interpretation'] ?? ''));
+
+        if ($findings === '' || $findings === $impression) {
+            return $impression;
+        }
+        if ($impression === '') {
+            return $findings;
+        }
+        return $findings . "\n\n" . $impression;
+    }
+
+    /**
      * Update status. When status becomes 'released', stamp released_at.
      * Matches both old models' behaviour.
      */

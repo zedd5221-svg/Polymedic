@@ -29,6 +29,13 @@ class EmailJS extends BaseConfig
     public string $privateKey       = '';
     public int    $timeout          = 10;   // seconds
 
+    /**
+     * Sender name sent to every template as {{from_name}}. In each EmailJS
+     * template set Settings > "From Name" to {{from_name}} for it to show.
+     * Override with emailjs.fromName in .env.
+     */
+    public string $fromName         = 'Polymedic Diagnostic Center (Do Not Reply)';
+
     /** Service and keys are set (each email also needs its own template id). */
     public function isConfigured(): bool
     {

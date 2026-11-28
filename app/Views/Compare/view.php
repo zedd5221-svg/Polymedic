@@ -346,7 +346,7 @@ $hasEarlier = count($columns) > 1;
         <?php
         $now    = $columns[0];
         $priors = array_slice($columns, 1);
-        $nowImp = trim((string) ($now['interpretation'] ?? ''));
+        $nowImp = \App\Models\DiagnosticRequestModel::xrayReportText($now);
 
         /* What the impression says happened, read from its wording.
            Negated phrases ("no new lesion", "without progression") are
@@ -445,7 +445,7 @@ $hasEarlier = count($columns) > 1;
                                     <?php if (!empty($pr['radiologist_name'])): ?> · <?= esc($pr['radiologist_name']) ?><?php endif; ?>
                                     <a class="cmp-open" href="<?= $openUrl($pr) ?>"<?= $openAttrs ?>><?= $openLabel ?> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                                 </span>
-                                <?= view('Compare/_pane', ['col' => $pr, 'impression' => trim((string) ($pr['interpretation'] ?? '')), 'fmt' => $fmt]) ?>
+                                <?= view('Compare/_pane', ['col' => $pr, 'impression' => \App\Models\DiagnosticRequestModel::xrayReportText($pr), 'fmt' => $fmt]) ?>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -459,8 +459,7 @@ $hasEarlier = count($columns) > 1;
         <?php endif; ?>
         <section class="cmp-studies<?= count($priors) > 1 ? '' : ' cmp-studies--hidden' ?>" style="--cols: <?= count($columns) ?>">
             <?php foreach ($columns as $i => $col):
-                $impression = trim((string) ($col['interpretation'] ?? ''));
-                $findings   = trim((string) ($col['findings'] ?? ''));
+                $impression = \App\Models\DiagnosticRequestModel::xrayReportText($col);
             ?>
                 <article class="cmp-card cmp-study is-link<?= $i === 0 ? ' is-now' : '' ?>"
                          data-open="<?= $openUrl($col) ?>" data-new-tab="<?= $openNewTab ? '1' : '0' ?>"
@@ -493,12 +492,8 @@ $hasEarlier = count($columns) > 1;
                             <h3>Comparison</h3>
                             <p class="cmp-report-meta"><?= esc($col['comparison']) ?></p>
                         <?php endif; ?>
-                        <h3>Impression</h3>
+                        <h3>Findings / Impression</h3>
                         <p><?= $impression !== '' ? nl2br(esc($impression)) : '<span class="cmp-muted">Not written yet.</span>' ?></p>
-                        <?php if ($findings !== ''): ?>
-                            <h3>Findings</h3>
-                            <p><?= nl2br(esc($findings)) ?></p>
-                        <?php endif; ?>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -542,9 +537,9 @@ $hasEarlier = count($columns) > 1;
                     </div>
 
                     <div class="cmp-field">
-                        <label for="cmpImpression">Impression</label>
-                        <textarea id="cmpImpression" name="interpretation" rows="4"
-                                  placeholder="e.g. Lumbar spondylosis, progressed since Feb 15, 2026, now with narrowing at L4-L5 and L5-S1."><?= esc((string) ($current['interpretation'] ?? '')) ?></textarea>
+                        <label for="cmpImpression">Findings / Impression</label>
+                        <textarea id="cmpImpression" name="interpretation" rows="6"
+                                  placeholder="e.g. Lumbar spondylosis, progressed since Feb 15, 2026, now with narrowing at L4-L5 and L5-S1."><?= esc(\App\Models\DiagnosticRequestModel::xrayReportText($current ?? [])) ?></textarea>
                         <p class="cmp-field-hint">Say how it changed: stable, improved, progressed, or new.</p>
                     </div>
 

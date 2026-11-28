@@ -2720,7 +2720,7 @@ $filterTabs = [
         html += '<section class="dx-block"><h3 class="dx-section-title">Activity</h3>' +
                 '<ul class="dx-timeline">' + events.join('') + '</ul></section>';
 
-        [['Findings', d.findings], ['Interpretation', d.interpretation], ['Remarks', d.remarks]]
+        [['Findings', d.findings], ['Findings / Impression', d.interpretation], ['Remarks', d.remarks]]
             .forEach(function (n) {
                 if (n[1] && String(n[1]).trim() !== '') {
                     html += '<section class="dx-block"><h3 class="dx-section-title">' + n[0] + '</h3>' +

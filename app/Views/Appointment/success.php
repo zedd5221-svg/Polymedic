@@ -149,7 +149,7 @@
                     </li>
                     <li>
                         <strong>Pay at the counter</strong>
-                        <span>Settle the consultation and test fees at the clinic. Nothing is charged online.</span>
+                        <span>Pay for your tests at the clinic. Nothing is charged online.</span>
                     </li>
                 </ol>
 

@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\PatientName;
+use App\Libraries\ResetaUpload;
 use App\Models\AppointmentModel;
 use App\Models\ServiceModel;
 use App\Models\NotificationModel;
@@ -149,6 +150,13 @@ class Appointment extends BaseController
             ? 'both'
             : ($xrayServices !== [] ? 'xray' : 'laboratory'));
 
+        // Optional photos of a request ("reseta") from another doctor.
+        $resetaFiles = ResetaUpload::picked($this->request->getFileMultiple('reseta'));
+        if ($resetaError = ResetaUpload::validate($resetaFiles)) {
+            return redirect()->back()->withInput()
+                ->with('error', $resetaError . ' Please attach your photos again.');
+        }
+
         $date = (string) $this->request->getPost('appointment_date');
         $time = (string) $this->request->getPost('appointment_time');
 
@@ -163,6 +171,8 @@ class Appointment extends BaseController
 
         $db = db_connect();
         $db->transStart();
+
+        $resetaNames = [];
 
         try {
             // Row-level lock per (date,time) so two simultaneous submits
@@ -184,6 +194,8 @@ class Appointment extends BaseController
 
             $reference = 'APPT-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
 
+            $resetaNames = $resetaFiles !== [] ? ResetaUpload::store($resetaFiles, $reference) : [];
+
             $appointmentData = [
                 'reference_number' => $reference,
                 'appointment_date' => $date,
@@ -198,6 +210,7 @@ class Appointment extends BaseController
                 'xray_services'    => $xrayServices !== [] ? json_encode($xrayServices) : null,
                 'other_requests'   => trim((string) $this->request->getPost('other_requests')) ?: null,
                 'visit_reason'     => $visitReason !== '' ? $visitReason : null,
+                'reseta_images'    => $resetaNames !== [] ? json_encode($resetaNames) : null,
                 'status'           => 'pending',
                 'is_override'      => 0,
                 'patient_account_id' => (int) $account['id'],
@@ -209,6 +222,7 @@ class Appointment extends BaseController
 
             if (!$appointmentId) {
                 $db->transRollback();
+                ResetaUpload::delete($resetaNames);
                 log_message('error', 'Failed to save appointment for: ' . $appointmentData['full_name']);
                 return redirect()->back()
                     ->with('error', 'Failed to save appointment. Please try again.')
@@ -228,6 +242,7 @@ class Appointment extends BaseController
             $db->transComplete();
 
             if ($db->transStatus() === false) {
+                ResetaUpload::delete($resetaNames);
                 return redirect()->back()
                     ->with('error', 'Failed to save appointment. Please try again.')
                     ->withInput();
@@ -235,6 +250,7 @@ class Appointment extends BaseController
 
         } catch (\Throwable $e) {
             $db->transRollback();
+            ResetaUpload::delete($resetaNames);
             log_message('error', 'Appointment submit error: ' . $e->getMessage());
             return redirect()->back()
                 ->with('error', 'Failed to save appointment. Please try again.')

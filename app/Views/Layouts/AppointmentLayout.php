@@ -15,6 +15,7 @@
     <link href="<?= base_url('assets/vendor/fonts/fonts.css') ?>" rel="stylesheet">
 </head>
 <body>
+    <?= view('partials/skeleton', ['variant' => 'patient']) ?>
     <?= $this->renderSection('AppointmentContent') ?>
 
     <script src="<?= base_url('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') ?>"></script>

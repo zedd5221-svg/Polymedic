@@ -854,7 +854,8 @@ class Admin extends BaseController
             'pending'   => 'warning',
             'approved'  => 'primary',
             'cancelled' => 'danger',
-            'late'      => 'dark'
+            'late'      => 'dark',
+            'expired'   => 'secondary'
         ];
 
         $data['viewMode'] = 'appointment';
@@ -880,7 +881,7 @@ class Admin extends BaseController
                             ->with('error', 'Appointment not found');
         }
 
-        if (in_array($appointment['status'], ['cancelled', 'no_show'])) {
+        if (in_array($appointment['status'], ['cancelled', 'no_show', 'expired'])) {
             return redirect()->to($returnTo)
                             ->with('error', 'This appointment cannot be approved');
         }

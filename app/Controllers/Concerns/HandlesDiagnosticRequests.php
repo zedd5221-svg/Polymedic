@@ -1068,6 +1068,23 @@ trait HandlesDiagnosticRequests
         return ['ok' => false, 'message' => 'Tick the confirmation box before continuing.', 'payment' => null];
     }
 
+    /**
+     * GET {role}/appointment/reseta/{id}/{n}: the n-th (1-based) photo of a
+     * doctor's request the patient attached when booking online.
+     */
+    public function appointmentReseta($id, $n = 1)
+    {
+        $redirect = $this->checkAuth();
+        if ($redirect) return $redirect;
+
+        $appointment = (new AppointmentModel())->find((int) $id);
+        if (!$appointment) {
+            return $this->response->setStatusCode(404)->setBody('Not found');
+        }
+
+        return \App\Libraries\ResetaUpload::respond($appointment, max(0, (int) $n - 1));
+    }
+
     /** Appointment totals per status in one grouped query. */
     protected function appointmentStatusCounts(): array
     {
@@ -1080,6 +1097,7 @@ trait HandlesDiagnosticRequests
             'approved'  => $counts['approved']  ?? 0,
             'cancelled' => $counts['cancelled'] ?? 0,
             'late'      => $counts['late']      ?? 0,
+            'expired'   => $counts['expired']   ?? 0,
         ];
     }
 

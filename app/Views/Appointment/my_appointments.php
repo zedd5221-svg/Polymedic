@@ -44,7 +44,8 @@ $statusUi = [
     'approved'  => ['Confirmed', 'ok',   'Confirmed. Please come in at your booked time.'],
     'visited'   => ['Visited',   'info', 'You visited PolyMedic. Your results are being prepared.'],
     'completed' => ['Completed', 'ok',   'Your results are ready at the clinic.'],
-    'late'      => ['Late',      'warn', 'You missed your booked time. Please talk to the front desk when you arrive.'],
+    'late'      => ['Late',      'warn', 'You missed your booked time. Please talk to the front desk when you arrive. If you don\'t come in within 12 hours of your booked time, this appointment expires.'],
+    'expired'   => ['Expired',   'off',  'Not attended within 12 hours of the booked time. You can book a new appointment.'],
     'cancelled' => ['Cancelled', 'off',  'This appointment was cancelled.'],
     'no_show'   => ['No-show',   'off',  'Marked as not attended.'],
 ];
@@ -175,6 +176,18 @@ if (!$canBook) {
                                         <button type="button" class="ma-icon-btn" data-copy="maRef" aria-label="Copy reference number"><?= $ico['copy'] ?></button>
                                     </dd>
                                 </div>
+                                <?php $resetaCount = count(\App\Libraries\ResetaUpload::namesOf($next)); ?>
+                                <?php if ($resetaCount > 0): ?>
+                                    <div>
+                                        <dt>Prescription</dt>
+                                        <dd>
+                                            <?php for ($i = 1; $i <= $resetaCount; $i++): ?>
+                                                <a class="ma-link" href="<?= base_url('appointment/my/reseta/' . (int) $next['id'] . '/' . $i) ?>" target="_blank" rel="noopener">Photo <?= $i ?></a><?= $i < $resetaCount ? ' · ' : '' ?>
+                                            <?php endfor; ?>
+                                            <span class="ma-muted"> — received by the clinic. Please still bring the original.</span>
+                                        </dd>
+                                    </div>
+                                <?php endif; ?>
                                 <div>
                                     <dt>Where</dt>
                                     <dd><?= esc($address) ?></dd>
@@ -346,6 +359,7 @@ if (!$canBook) {
 .ma-tests { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .ma-tests li { padding: .2rem .65rem; border-radius: 999px; background: var(--bk-page); box-shadow: inset 0 0 0 1px var(--bk-line); font-size: .875rem; }
 .ma-muted { color: var(--bk-muted); }
+.ma-link { color: var(--bk-blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .ma-ref { display: flex; align-items: center; gap: .35rem; }
 .ma-ref code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .875rem; color: var(--bk-ink); background: none; padding: 0; overflow-wrap: anywhere; }
 .ma-icon-btn { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--bk-muted); cursor: pointer; }

@@ -165,6 +165,14 @@ $filterTabs = [
 
                     $createdTs = !empty($request['request_date']) ? strtotime($request['request_date']) : false;
 
+                    /* Prescription photos the patient attached when booking online */
+                    $rxCount = (int) ($request['rx_count'] ?? 0);
+                    $rxAttrs = 'data-rx-open'
+                        . ' data-rx-base="' . esc(base_url('medtech/request/prescription/' . (int) $id) . '/', 'attr') . '"'
+                        . ' data-rx-count="' . $rxCount . '"'
+                        . ' data-rx-title="' . esc($patient, 'attr') . '"'
+                        . ' data-rx-sub="' . esc($accession . ($services ? ' · ' . implode(', ', $services) : ''), 'attr') . '"';
+
                     $exportRows[$key] = [
                         'accession' => $accession,
                         'patient'   => $patient,
@@ -231,6 +239,12 @@ $filterTabs = [
                             <?php else: ?>
                                 <p class="dx-tests-empty">No tests listed</p>
                             <?php endif; ?>
+                            <?php if ($rxCount > 0): ?>
+                                <button type="button" class="rx-chip" <?= $rxAttrs ?>>
+                                    <i class="bi bi-file-earmark-medical" aria-hidden="true"></i>
+                                    Prescription <small>· <?= $rxCount ?> photo<?= $rxCount > 1 ? 's' : '' ?></small>
+                                </button>
+                            <?php endif; ?>
                         </div>
 
                         <div class="dx-progress">
@@ -292,6 +306,17 @@ $filterTabs = [
                                             <i class="bi bi-file-text" aria-hidden="true"></i> View details
                                         </a>
                                     </li>
+                                    <li>
+                                        <?php if ($rxCount > 0): ?>
+                                            <button type="button" class="dropdown-item" <?= $rxAttrs ?>>
+                                                <i class="bi bi-file-earmark-medical" aria-hidden="true"></i> Open prescription
+                                            </button>
+                                        <?php else: ?>
+                                            <span class="dropdown-item is-disabled" aria-disabled="true">
+                                                <i class="bi bi-file-earmark-medical" aria-hidden="true"></i> Open prescription <small>None uploaded</small>
+                                            </span>
+                                        <?php endif; ?>
+                                    </li>
                                     <?php if ($status === 'released'): ?>
                                         <li>
                                             <a class="dropdown-item"
@@ -334,6 +359,8 @@ $filterTabs = [
 </div>
 
 <div class="dx-toast" id="dxToast" role="status" aria-live="polite" hidden></div>
+
+<?= view('partials/prescription_viewer') ?>
 
 
 <style>

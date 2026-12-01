@@ -36,6 +36,7 @@ $statusMeta = [
     'approved'  => ['label' => 'Approved',  'tone' => 'approved'],
     'cancelled' => ['label' => 'Cancelled', 'tone' => 'cancelled'],
     'late'      => ['label' => 'Late',      'tone' => 'late'],
+    'expired'   => ['label' => 'Expired',   'tone' => 'cancelled'],
 ];
 
 /* Tally each status so the tabs can show real counts. */
@@ -51,6 +52,7 @@ $filterTabs = [
     'approved'  => ['label' => 'Approved',  'count' => $statusCounts['approved']  ?? 0],
     'cancelled' => ['label' => 'Cancelled', 'count' => $statusCounts['cancelled'] ?? 0],
     'late'      => ['label' => 'Late',      'count' => $statusCounts['late']      ?? 0],
+    'expired'   => ['label' => 'Expired',   'count' => $statusCounts['expired']   ?? 0],
 ];
 
 /* Export rows. Source column has been removed. */

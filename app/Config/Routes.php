@@ -32,6 +32,7 @@ $routes->group('admin', ['filter' => 'auth:admin'], function ($routes) {
     // Appointments
     $routes->get('appointments', 'Admin::appointments');
     $routes->get('appointment/view/(:num)', 'Admin::appointmentView/$1');
+    $routes->get('appointment/reseta/(:num)/(:num)', 'Admin::appointmentReseta/$1/$2');
     $routes->post('appointment/approve/(:num)', 'Admin::approveAppointment/$1');
     $routes->post('appointment/cancel/(:num)', 'Admin::cancelAppointment/$1');
     $routes->post('appointment/delete/(:num)', 'Admin::deleteAppointment/$1');
@@ -89,6 +90,7 @@ $routes->group('receptionist', ['filter' => 'auth:receptionist'], function ($rou
     // Appointments
     $routes->get('appointments', 'Receptionist::appointments');
     $routes->get('appointment/view/(:num)', 'Receptionist::appointmentView/$1');
+    $routes->get('appointment/reseta/(:num)/(:num)', 'Receptionist::appointmentReseta/$1/$2');
     $routes->post('appointment/approve/(:num)', 'Receptionist::approveAppointment/$1');
     $routes->post('appointment/cancel/(:num)', 'Receptionist::cancelAppointment/$1');
 
@@ -139,6 +141,7 @@ $routes->group('radiologist', ['filter' => 'auth:radiologist'], function ($route
 
     // Examinations
     $routes->get('examinations', 'Radiologist::examinations');
+    $routes->get('examination/prescription/(:num)/(:num)', 'Radiologist::prescription/$1/$2');
     $routes->get('examination/view/(:num)', 'Radiologist::viewExamination/$1');
     $routes->post('examination/upload/(:num)', 'Radiologist::uploadImage/$1');
     $routes->post('examination/remove-image/(:num)', 'Radiologist::removeImage/$1');
@@ -173,6 +176,7 @@ $routes->group('medtech', ['filter' => 'auth:med_tech'], function ($routes) {
 
     // Requests
     $routes->get('requests', 'MedTech::requests');
+    $routes->get('request/prescription/(:num)/(:num)', 'MedTech::prescription/$1/$2');
     $routes->get('request/view/(:num)', 'MedTech::viewRequest/$1');
     $routes->post('request/save-results/(:num)', 'MedTech::saveResults/$1');
     $routes->post('request/save-findings/(:num)', 'MedTech::saveFindings/$1');
@@ -219,8 +223,8 @@ $routes->post('appointment/account/login',    'PatientAccount::login');
 $routes->get('appointment/account/verify',    'PatientAccount::verify');
 $routes->post('appointment/account/verify',   'PatientAccount::verifySubmit');
 $routes->post('appointment/account/resend',   'PatientAccount::resend');
-$routes->post('appointment/account/logout',   'PatientAccount::logout');
-$routes->get('appointment/my',                 'PatientAccount::appointments');
+$routes->post('appointment/account/logout',   'PatientAccount::logout');$routes->get('appointment/my',                 'PatientAccount::appointments');
+$routes->get('appointment/my/reseta/(:num)/(:num)', 'PatientAccount::reseta/$1/$2');
 
 
 // ============================================================

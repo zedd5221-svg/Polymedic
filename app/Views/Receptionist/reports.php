@@ -50,6 +50,7 @@
         'approved'  => ['Approved',  'blue'],
         'late'      => ['Late',      'red'],
         'cancelled' => ['Cancelled', 'slate'],
+        'expired'   => ['Expired',   'slate'],
     ];
 
     $reqTotals = [];
@@ -299,9 +300,9 @@
                         <li><i class="tone-<?= $tone ?>"></i><?= $label ?><b><?= (int) ($appt[$key] ?? 0) ?></b></li>
                     <?php endforeach; ?>
                 </ul>
-                <?php $noShow = (int) ($appt['cancelled'] ?? 0) + (int) ($appt['late'] ?? 0); ?>
+                <?php $noShow = (int) ($appt['cancelled'] ?? 0) + (int) ($appt['late'] ?? 0) + (int) ($appt['expired'] ?? 0); ?>
                 <p class="rp-act-note">
-                    <?= $apptTotal > 0 ? number_format($noShow / $apptTotal * 100, 1) . '% cancelled or late' : 'No appointments scheduled' ?>
+                    <?= $apptTotal > 0 ? number_format($noShow / $apptTotal * 100, 1) . '% cancelled, late or expired' : 'No appointments scheduled' ?>
                 </p>
             </div>
 

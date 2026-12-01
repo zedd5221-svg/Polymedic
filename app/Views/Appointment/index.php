@@ -1212,7 +1212,7 @@ $tabLabel = ['lab' => 'Laboratory', 'xray' => 'X-ray'];
                     <div class="pm-panel-head">
                         <div>
                             <h3><?= $tabLabel[$key] ?> prices</h3>
-                            <p>Price per test. A <?= $peso(config('Clinic')->consultationFee) ?> consultation fee is added to every visit. Pay at the clinic.</p>
+                            <p>Price per test. Pay at the clinic.</p>
                         </div>
                     </div>
 

@@ -35,6 +35,7 @@
         'cancelled' => ['Cancelled', 'cancelled'],
         'late'      => ['Late',      'late'],
         'no_show'   => ['No show',   'cancelled'],
+        'expired'   => ['Expired',   'cancelled'],
     ];
     [$statusLabel, $statusTone] = $statusMeta[$statusKey] ?? [ucfirst($statusKey), 'pending'];
 
@@ -215,6 +216,26 @@
                     </section>
                 <?php endif; ?>
 
+                <?php $resetaCount = $isPatientView ? 0 : count(\App\Libraries\ResetaUpload::namesOf($appointment)); ?>
+                <?php if ($resetaCount > 0): ?>
+                    <section class="av-card" aria-labelledby="avResetaTitle">
+                        <header class="av-card-head">
+                            <h2 id="avResetaTitle">Prescription (resibo)</h2>
+                            <span class="av-count"><?= $resetaCount ?></span>
+                        </header>
+                        <p class="av-reseta-hint">Photos the patient attached when booking. Click a photo to open it full size.</p>
+                        <div class="av-reseta">
+                            <?php for ($i = 1; $i <= $resetaCount; $i++):
+                                $src = base_url($base . '/appointment/reseta/' . $id . '/' . $i); ?>
+                                <a class="av-reseta-item" href="<?= esc($src, 'attr') ?>" target="_blank" rel="noopener">
+                                    <img src="<?= esc($src, 'attr') ?>" alt="Prescription photo <?= $i ?>" loading="lazy">
+                                    <span>Photo <?= $i ?> <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></span>
+                                </a>
+                            <?php endfor; ?>
+                        </div>
+                    </section>
+                <?php endif; ?>
+
                 <?php if (!empty($appointment['other_requests'])): ?>
                     <section class="av-card" aria-labelledby="avNoteTitle">
                         <header class="av-card-head"><h2 id="avNoteTitle">Notes from the patient</h2></header>
@@ -261,6 +282,8 @@
                         $steps = [[$bookedLabel, $fmt($appointment['created_at'] ?? null), 'done']];
                         if ($statusKey === 'cancelled' || $statusKey === 'no_show') {
                             $steps[] = [$statusKey === 'no_show' ? 'Did not show up' : 'Cancelled', $fmt($appointment['updated_at'] ?? null), 'stopped'];
+                        } elseif ($statusKey === 'expired') {
+                            $steps[] = ['Expired · not attended within 12 hours', $fmt($appointment['updated_at'] ?? null), 'stopped'];
                         } elseif ($statusKey === 'late') {
                             $steps[] = ['Marked late', $fmt($appointment['updated_at'] ?? null), 'warn'];
                             $steps[] = ['Approve to send for tests', null, 'current'];
@@ -314,6 +337,13 @@
 .av *:focus-visible { outline: 2px solid var(--av-accent); outline-offset: 2px; }
 
 .av-muted { color: var(--av-faint); }
+
+.av-reseta-hint { margin: 0; padding: 1rem 1.15rem 0.75rem; font-size: 0.82rem; color: var(--av-faint); }
+.av-reseta { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; padding: 0 1.15rem 1.15rem; }
+.av-reseta-item { display: flex; flex-direction: column; gap: 0.35rem; color: var(--av-muted); font-size: 0.78rem; text-decoration: none; }
+.av-reseta-item img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--av-line); border-radius: 8px; background: var(--av-soft); }
+.av-reseta-item:hover img { border-color: var(--av-accent); }
+.av-reseta-item:hover { color: var(--av-ink); }
 .av-mono  { font-family: var(--av-mono); font-size: 0.78rem; }
 
 .av-back {

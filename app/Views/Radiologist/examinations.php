@@ -123,6 +123,14 @@ $initialsOf = static function ($name) {
 
                     $demo = implode(' · ', array_filter([$ageText, $sexText]));
 
+                    /* Prescription photos the patient attached when booking online */
+                    $rxCount = (int) ($exam['rx_count'] ?? 0);
+                    $rxAttrs = 'data-rx-open'
+                        . ' data-rx-base="' . esc(base_url('radiologist/examination/prescription/' . $examId) . '/', 'attr') . '"'
+                        . ' data-rx-count="' . $rxCount . '"'
+                        . ' data-rx-title="' . esc($name, 'attr') . '"'
+                        . ' data-rx-sub="' . esc($reference . ($examType !== '' ? ' · ' . $examType : ''), 'attr') . '"';
+
                     $searchIndex = strtolower(implode(' ', [
                         $name, $examType, $doctor, $radiologist, $reference,
                     ]));
@@ -214,6 +222,12 @@ $initialsOf = static function ($name) {
                                             <?php endif; ?>
                                         </span>
                                     <?php endif; ?>
+                                    <?php if ($rxCount > 0): ?>
+                                        <button type="button" class="rx-chip" <?= $rxAttrs ?>>
+                                            <i class="bi bi-file-earmark-medical" aria-hidden="true"></i>
+                                            Prescription <small>· <?= $rxCount ?> photo<?= $rxCount > 1 ? 's' : '' ?></small>
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -244,6 +258,17 @@ $initialsOf = static function ($name) {
                                         <a class="dropdown-item" href="<?= base_url('radiologist/examination/view/' . $examId) ?>">
                                             <i class="bi bi-pencil-square" aria-hidden="true"></i> Read / interpret
                                         </a>
+                                    </li>
+                                    <li>
+                                        <?php if ($rxCount > 0): ?>
+                                            <button type="button" class="dropdown-item" <?= $rxAttrs ?>>
+                                                <i class="bi bi-file-earmark-medical" aria-hidden="true"></i> Open prescription
+                                            </button>
+                                        <?php else: ?>
+                                            <span class="dropdown-item is-disabled" aria-disabled="true">
+                                                <i class="bi bi-file-earmark-medical" aria-hidden="true"></i> Open prescription <small>None uploaded</small>
+                                            </span>
+                                        <?php endif; ?>
                                     </li>
                                     <?php if ($statusKey === 'released'): ?>
                                         <li><hr class="dropdown-divider"></li>
@@ -284,6 +309,8 @@ $initialsOf = static function ($name) {
     </section>
 
 </div>
+
+<?= view('partials/prescription_viewer') ?>
 
 
 <style>

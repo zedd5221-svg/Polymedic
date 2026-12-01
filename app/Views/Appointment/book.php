@@ -60,6 +60,57 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 .bk .bk-day.is-full.is-picked { box-shadow: inset 0 0 0 2px var(--bk-red); }
 .lg-full b { background: var(--bk-red-line); border-color: var(--bk-red); }
 
+/* Prescription (resibo) photos */
+.bk-rx { margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--bk-line-strong); border-radius: 12px; background: var(--bk-white); }
+.bk-rx-head { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .875rem; }
+.bk-rx-ic { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: var(--bk-teal-soft); color: var(--bk-teal-ink); }
+.bk-rx-ic svg { width: 20px; height: 20px; }
+.bk-rx-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.bk-rx-text strong { font-size: .9375rem; color: var(--bk-ink); line-height: 1.35; }
+.bk-rx-text .opt { font-size: .8125rem; font-weight: 400; color: var(--bk-faint); }
+.bk-rx-text small { font-size: .875rem; color: var(--bk-muted); line-height: 1.45; }
+.bk-rx-drop {
+    position: relative; display: flex; align-items: center; gap: .875rem; margin: 0; padding: 1rem;
+    border: 2px dashed var(--bk-blue-line); border-radius: 12px; background: var(--bk-page); cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+.bk-rx-drop:hover, .bk-rx-drop.is-over { border-color: var(--bk-blue); background: var(--bk-blue-soft); }
+.bk-rx-drop:focus-within { outline: 3px solid var(--bk-teal); outline-offset: 2px; }
+.bk-rx-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.bk-rx-drop[hidden] { display: none; }
+.bk-rx-drop-ic { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--bk-blue); color: #fff; }
+.bk-rx-drop-ic svg { width: 22px; height: 22px; }
+.bk-rx-drop-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.bk-rx-drop-text strong { font-size: .9375rem; color: var(--bk-blue); }
+.bk-rx-drop-text small { font-size: .8125rem; color: var(--bk-muted); }
+.bk-rx-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) { .bk-rx-touch { display: none; } .bk-rx-mouse { display: inline; } }
+.bk-rx-drop.is-invalid { border-color: var(--bk-red); }
+.bk-rx-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.bk-rx-list:not(:empty) { margin-top: .75rem; }
+.bk-rx-item { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--bk-line-strong); border-radius: 10px; background: var(--bk-white); }
+.bk-rx-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bk-page); }
+.bk-rx-item.is-busy img { opacity: .5; }
+.bk-rx-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .55rem; }
+.bk-rx-meta span { min-width: 0; overflow: hidden; font-size: .8125rem; color: var(--bk-text); text-overflow: ellipsis; white-space: nowrap; }
+.bk-rx-meta small { display: block; font-size: .75rem; color: var(--bk-faint); }
+.bk-rx-remove {
+    display: inline-flex; align-items: center; gap: .25rem; flex-shrink: 0; padding: .3rem .5rem; border: 1px solid var(--bk-line-strong);
+    border-radius: 8px; background: var(--bk-white); color: var(--bk-red); font-size: .8125rem; font-weight: 600; cursor: pointer;
+}
+.bk-rx-remove:hover { border-color: var(--bk-red); background: var(--bk-red-soft); }
+.bk-rx-remove:focus-visible { outline: 3px solid var(--bk-teal); outline-offset: 2px; }
+.bk-rx-remove svg { width: 14px; height: 14px; }
+.bk-rx-full { display: flex; align-items: center; gap: .4rem; margin: .75rem 0 0; font-size: .8125rem; color: var(--bk-green); font-weight: 600; }
+.bk-rx-full[hidden] { display: none; }
+.bk-rx-full svg { width: 16px; height: 16px; }
+.bk-rx-lost[hidden] { display: none; }
+.bk-rx-tips { margin: .75rem 0 0; font-size: .8125rem; line-height: 1.5; color: var(--bk-muted); }
+.bk-rx-tips strong { color: var(--bk-text); }
+.bk-review dd .bk-rv-rx { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.bk-review dd .bk-rv-rx img { width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--bk-line-strong); border-radius: 8px; }
+.bk-review dd .bk-rv-rx-warn { display: block; margin-top: .25rem; color: var(--bk-amber); }
+
 .bk-review dd .bk-rv-reason { display: block; margin-top: .35rem; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .bk-account-who { display: none; } }
 @media (max-width: 479.98px) {
@@ -95,7 +146,6 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     ];
     $oldCountry = old('phone_country') ?: 'PH';
 
-    $consultationFee = config('Clinic')->consultationFee;
 
     // Scheduling rules come from clinic_settings.
     $horizonDays = (int) ($scheduling['horizon'] ?? 90);
@@ -126,7 +176,6 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         'holidays'   => array_values((array) ($scheduling['holidays'] ?? [])),
         'slotsUrl'   => site_url('appointment/slots'),
         'fullDaysUrl' => site_url('appointment/full-days'),
-        'fee'        => $consultationFee,
         'oldDate'    => (string) (old('appointment_date') ?? ''),
         'oldTime'    => (string) (old('appointment_time') ?? ''),
         'hasErrors'  => ! empty($flashErrors) || ! empty($flashError),
@@ -147,6 +196,8 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
         'pin'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
         'wallet' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>',
         'cal'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+        'doc'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+        'camera' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
     ];
 
     $steps = [1 => 'Tests', 2 => 'Date & time', 3 => 'Your details', 4 => 'Review'];
@@ -226,7 +277,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     <main class="bk-wrap bk-main">
         <div class="bk-grid">
 
-            <form class="bk-card bk-form" action="<?= site_url('appointment/submit') ?>" method="POST" id="bookingForm" novalidate>
+            <form class="bk-card bk-form" action="<?= site_url('appointment/submit') ?>" method="POST" id="bookingForm" enctype="multipart/form-data" novalidate>
                 <?= csrf_field() ?>
                 <input type="hidden" name="appointment_date" id="appointment_date" value="<?= esc($config['oldDate'], 'attr') ?>">
                 <input type="hidden" name="appointment_time" id="appointment_time" value="<?= esc($config['slotTaken'] ? '' : $config['oldTime'], 'attr') ?>">
@@ -286,6 +337,38 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                     <div class="bk-note is-tip">
                         <?= $icon['info'] ?>
                         <span><strong>Not sure which test you need?</strong> Follow your doctor's request. Tap <span class="bk-i-inline" aria-hidden="true">i</span> beside a test to read what it is. Still unsure? Choose <strong>I'm not sure</strong> below, or call us at <a class="bk-tel" href="tel:<?= esc(preg_replace('/[^0-9+]/', '', config('Clinic')->phone), 'attr') ?>"><?= esc(config('Clinic')->phone) ?></a>.</span>
+                    </div>
+
+                    <!-- Prescription (resibo) photos — optional -->
+                    <div class="bk-rx" id="bkRx">
+                        <div class="bk-rx-head">
+                            <span class="bk-rx-ic"><?= $icon['doc'] ?></span>
+                            <div class="bk-rx-text">
+                                <strong id="bkRxTitle">Have a prescription (resibo) from your doctor? <span class="opt">Optional</span></strong>
+                                <small>Upload a clear photo so our staff can check your tests before you arrive. Please still bring the original paper on your visit.</small>
+                            </div>
+                        </div>
+
+                        <label class="bk-rx-drop" id="bkRxDrop" for="reseta">
+                            <input type="file" id="reseta" name="reseta[]" multiple
+                                   accept="image/jpeg,image/png,image/webp"
+                                   aria-labelledby="bkRxTitle" aria-describedby="bkRxHint reseta_error">
+                            <span class="bk-rx-drop-ic"><?= $icon['camera'] ?></span>
+                            <span class="bk-rx-drop-text">
+                                <strong><span class="bk-rx-touch">Take a photo or choose from your gallery</span><span class="bk-rx-mouse">Choose a photo or drag it here</span></strong>
+                                <small id="bkRxHint">JPG, PNG or WEBP · up to 3 photos · 5 MB each</small>
+                            </span>
+                        </label>
+
+                        <ul class="bk-rx-list" id="bkRxList" aria-live="polite"></ul>
+                        <p class="bk-rx-full" id="bkRxFull" hidden><?= $icon['check'] ?>You've added the maximum of 3 photos. Remove one to add another.</p>
+                        <p class="bk-error" id="reseta_error" role="alert"></p>
+                        <p class="bk-note is-warn bk-rx-lost" id="bkRxLost" hidden>
+                            <?= $icon['alert'] ?>
+                            <span>Your photos weren't kept because the booking didn't go through. Please attach them again.</span>
+                        </p>
+
+                        <p class="bk-rx-tips"><strong>For a clear photo:</strong> lay the paper flat in good light, fit the whole page in the frame, and make sure the doctor's name, your name and the tests are readable.</p>
                     </div>
 
                     <?php $oldUnsure = old('unsure') === '1'; ?>
@@ -575,6 +658,11 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                             <dd id="rvTests">—</dd>
                             <button type="button" class="bk-edit" data-goto="1">Edit<span class="bk-sr"> tests</span></button>
                         </div>
+                        <div class="bk-review-row" id="rvRxRow" hidden>
+                            <dt>Prescription</dt>
+                            <dd id="rvRx"></dd>
+                            <button type="button" class="bk-edit" data-goto="1">Edit<span class="bk-sr"> prescription photos</span></button>
+                        </div>
                         <div class="bk-review-row" id="rvNotesRow" hidden>
                             <dt>Notes</dt>
                             <dd id="rvNotes"></dd>
@@ -584,10 +672,14 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
 
                     <div class="bk-bill">
                         <div class="bk-bill-row"><span id="rvTestsLabel">Tests</span><span id="rvTestsFee">₱0.00</span></div>
-                        <div class="bk-bill-row"><span>Consultation fee</span><span><?= $peso($consultationFee) ?></span></div>
-                        <div class="bk-bill-row bk-bill-total"><span>Total to pay at the clinic</span><span id="rvTotal"><?= $peso($consultationFee) ?></span></div>
+                        <div class="bk-bill-row bk-bill-total"><span>Total to pay at the clinic</span><span id="rvTotal"><?= $peso(0) ?></span></div>
                         <p>Nothing to pay online. Settle the total at the counter on the day of your visit.</p>
                     </div>
+
+                    <p class="bk-note">
+                        <?= $icon['clock'] ?>
+                        <span>Please come in on time. If you don't arrive within <strong>12 hours</strong> of your booked time, your appointment expires and you'll need to book a new one.</span>
+                    </p>
 
                     <label class="bk-agree" for="paymentAgree">
                         <input type="checkbox" id="paymentAgree">
@@ -603,7 +695,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                     </button>
                     <div class="bk-bar-sum" aria-live="polite">
                         <small id="bkBarInfo">No tests yet</small>
-                        <strong id="bkBarTotal"><?= $peso($consultationFee) ?></strong>
+                        <strong id="bkBarTotal"><?= $peso(0) ?></strong>
                     </div>
                     <button type="button" class="bk-btn bk-btn-primary bk-next" id="bkNext">
                         <span id="bkNextLabel">Continue</span><?= $icon['right'] ?>
@@ -633,8 +725,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                     </div>
                     <div class="bk-sum-bill">
                         <div class="bk-bill-row"><span id="sumTestsLabel">Tests</span><span id="sumTestsFee">₱0.00</span></div>
-                        <div class="bk-bill-row"><span>Consultation fee</span><span><?= $peso($consultationFee) ?></span></div>
-                        <div class="bk-bill-row bk-bill-total"><span>Total</span><span id="sumTotal"><?= $peso($consultationFee) ?></span></div>
+                        <div class="bk-bill-row bk-bill-total"><span>Total</span><span id="sumTotal"><?= $peso(0) ?></span></div>
                     </div>
                 </div>
             </aside>
@@ -1293,6 +1384,141 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     otherInput.addEventListener('input', updateCount);
     updateCount();
 
+    /* =========================================================
+       Prescription (resibo) photos — optional, up to 3.
+       Big phone photos are shrunk in the browser so they upload
+       fast and stay under the 5 MB limit.
+       ========================================================= */
+    var RX_MAX    = 3;
+    var RX_BYTES  = 5 * 1024 * 1024;
+    var RX_SHRINK = 1.5 * 1024 * 1024;   // shrink anything bigger than this
+    var RX_TYPES  = ['image/jpeg', 'image/png', 'image/webp'];
+    var rxInput   = $('reseta');
+    var rxDrop    = $('bkRxDrop');
+    var rxList    = $('bkRxList');
+    var rxFiles   = [];                   // [{ file, url }]
+    var rxBusy    = 0;
+    var rxCanSync = (function () { try { return !!new DataTransfer(); } catch (e) { return false; } })();
+
+    function rxSize(n) {
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+    }
+    function rxError(msg) {
+        if (msg) showError(rxDrop, 'reseta_error', msg, false); else clearError(rxDrop, 'reseta_error');
+    }
+    function rxSync() {
+        if (rxCanSync) {
+            var dt = new DataTransfer();
+            rxFiles.forEach(function (f) { dt.items.add(f.file); });
+            rxInput.files = dt.files;
+        }
+    }
+    function rxRender() {
+        rxList.innerHTML = rxFiles.map(function (f, i) {
+            return '<li class="bk-rx-item">'
+                + '<img src="' + f.url + '" alt="Photo ' + (i + 1) + ' of your prescription">'
+                + '<div class="bk-rx-meta"><span>' + escapeHtml(f.file.name) + '<small>' + rxSize(f.file.size) + '</small></span>'
+                + '<button type="button" class="bk-rx-remove" data-rx-remove="' + i + '">'
+                + '<?= str_replace("'", "\\'", $icon['x']) ?>Remove<span class="bk-sr"> photo ' + (i + 1) + '</span></button></div>'
+                + '</li>';
+        }).join('') + (rxBusy ? '<li class="bk-rx-item is-busy"><div class="bk-rx-meta"><span>Preparing photo…</span></div></li>' : '');
+        var full = rxFiles.length + rxBusy >= RX_MAX;
+        rxDrop.hidden = full;
+        $('bkRxFull').hidden = !(full && !rxBusy);
+    }
+
+    // Downscale to at most 2000px on the long side as a JPEG; keep the
+    // original when that fails or does not make it smaller.
+    function rxShrink(file, done) {
+        if (file.size <= RX_SHRINK || !window.URL || !document.createElement('canvas').toBlob) return done(file);
+        var img = new Image();
+        var src = URL.createObjectURL(file);
+        img.onload = function () {
+            var scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+            var c = document.createElement('canvas');
+            c.width = Math.round(img.naturalWidth * scale);
+            c.height = Math.round(img.naturalHeight * scale);
+            var ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(src);
+            c.toBlob(function (blob) {
+                if (!blob || blob.size >= file.size) return done(file);
+                try {
+                    done(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                } catch (e) { done(file); }
+            }, 'image/jpeg', 0.85);
+        };
+        img.onerror = function () { URL.revokeObjectURL(src); done(file); };
+        img.src = src;
+    }
+
+    function rxAdd(list) {
+        var picks = Array.prototype.slice.call(list || []);
+        if (!picks.length) return;
+        rxError('');
+        $('bkRxLost').hidden = true;
+
+        // Old browsers cannot edit a file list: just mirror the selection.
+        if (!rxCanSync) {
+            rxFiles.forEach(function (f) { URL.revokeObjectURL(f.url); });
+            rxFiles = [];
+        }
+
+        var messages = [];
+        picks.forEach(function (file) {
+            if (RX_TYPES.indexOf(file.type) === -1) {
+                messages.push(/hei[cf]/i.test(file.type + file.name)
+                    ? '"' + file.name + '" is an iPhone HEIC photo. Please take a screenshot of it, or set your camera to "Most Compatible", and try again.'
+                    : '"' + file.name + '" is not a photo. Please use a JPG, PNG or WEBP image.');
+                return;
+            }
+            if (rxFiles.length + rxBusy >= RX_MAX) {
+                messages.push('You can add up to ' + RX_MAX + ' photos. Remove one to add another.');
+                return;
+            }
+            rxBusy++;
+            rxShrink(file, function (ready) {
+                rxBusy--;
+                if (ready.size > RX_BYTES) {
+                    rxError('"' + file.name + '" is too large (' + rxSize(ready.size) + '). Each photo must be 5 MB or smaller.');
+                } else {
+                    rxFiles.push({ file: ready, url: URL.createObjectURL(ready) });
+                }
+                rxSync(); rxRender(); refreshSummary();
+            });
+        });
+        if (messages.length) rxError(messages.filter(function (m, i) { return messages.indexOf(m) === i; }).join(' '));
+        rxSync(); rxRender();
+    }
+
+    rxInput.addEventListener('change', function () {
+        var picks = Array.prototype.slice.call(rxInput.files || []);
+        rxSync();            // put back what was already added before reading the new picks
+        rxAdd(picks);
+    });
+    rxList.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-rx-remove]');
+        if (!btn) return;
+        var i = parseInt(btn.getAttribute('data-rx-remove'), 10);
+        var gone = rxFiles.splice(i, 1)[0];
+        if (gone) URL.revokeObjectURL(gone.url);
+        if (!rxCanSync) { rxFiles.forEach(function (f) { URL.revokeObjectURL(f.url); }); rxFiles = []; rxInput.value = ''; }
+        rxError('');
+        rxSync(); rxRender(); refreshSummary();
+        (rxList.querySelector('[data-rx-remove]') || rxInput).focus();
+    });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+        rxDrop.addEventListener(ev, function (e) { e.preventDefault(); rxDrop.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+        rxDrop.addEventListener(ev, function (e) { e.preventDefault(); rxDrop.classList.remove('is-over'); });
+    });
+    rxDrop.addEventListener('drop', function (e) {
+        if (!rxCanSync) return;   // the input could not hold dropped files
+        rxAdd(e.dataTransfer && e.dataTransfer.files);
+    });
+
     function validateStep3(quiet) {
         var focus = !quiet;
         var letters = /^[A-Za-zÀ-ÿÑñ][A-Za-zÀ-ÿÑñ.'\-\s]*$/;
@@ -1371,7 +1597,7 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
     function refreshSummary() {
         var p = picked();
         var fee = p.reduce(function (t, s) { return t + s.price; }, 0);
-        var total = fee + CFG.fee;
+        var total = fee;
         var unsure = isUnsure();
         var testsLabel = unsure ? 'Tests (decided at the clinic)'
             : (p.length ? p.length + (p.length === 1 ? ' test' : ' tests') : 'Tests');
@@ -1453,6 +1679,15 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
                 return '<li><span>' + escapeHtml(s.name) + '</span><span>' + peso(s.price) + '</span></li>';
             }).join('') + '</ul>';
         }
+        var rxLost = !$('bkRxLost').hidden;
+        $('rvRxRow').hidden = !rxFiles.length && !rxLost;
+        $('rvRx').innerHTML = rxFiles.length
+            ? escapeHtml(rxFiles.length + (rxFiles.length === 1 ? ' photo attached' : ' photos attached'))
+                + '<span class="bk-rv-rx">' + rxFiles.map(function (f, i) {
+                    return '<img src="' + f.url + '" alt="Photo ' + (i + 1) + '">';
+                }).join('') + '</span>'
+            : 'Not attached<small class="bk-rv-rx-warn">Your photos weren\'t kept after the error. Tap Edit to attach them again.</small>';
+
         var notes = otherInput.value.trim();
         $('rvNotesRow').hidden = !notes;
         $('rvNotes').textContent = notes;
@@ -1549,6 +1784,11 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
             $('paymentAgree').focus();
             return;
         }
+        if (rxBusy) {
+            showError(null, 'agree_error', 'Your photo is still being prepared. Please wait a moment and try again.');
+            return;
+        }
+        try { sessionStorage.setItem('bkRxCount', String(rxFiles.length)); } catch (e) {}
         submitting = true;
         nextBtn.classList.add('is-loading');
         nextBtn.innerHTML = '<span class="bk-spin" aria-hidden="true"></span><span>Booking…</span>';
@@ -1568,6 +1808,15 @@ a.bk-account-out { text-decoration: none; white-space: nowrap; }
        ========================================================= */
     if (timeInput.value) state.timeLabel = slotLabel(timeInput.value);
     if (CFG.slotTaken && dateInput.value) $('bkTimeCleared').hidden = false;
+
+    // Browsers never keep chosen files across a reload: if the last
+    // attempt had photos and came back with an error, say so.
+    try {
+        var rxSent = parseInt(sessionStorage.getItem('bkRxCount') || '0', 10);
+        sessionStorage.removeItem('bkRxCount');
+        if (CFG.hasErrors && rxSent > 0) $('bkRxLost').hidden = false;
+    } catch (e) {}
+    rxRender();
     syncUnsure();
     renderCalendar();
     refreshSummary();

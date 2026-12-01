@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\PatientName;
+use App\Libraries\ResetaUpload;
 use App\Models\PatientAccountModel;
 
 /**
@@ -74,6 +75,25 @@ class PatientAccount extends BaseController
             'appointments' => $this->accounts->appointmentsFor((int) $account['id']),
             'limitMessage' => $this->accounts->bookingLimitError((int) $account['id']),
         ]);
+    }
+
+    /** A photo of a doctor's request the signed-in patient attached to their own booking. */
+    public function reseta($id, $n = 1)
+    {
+        $account = self::current();
+        if (!$account) {
+            return redirect()->to(base_url('appointment/account?tab=signin'));
+        }
+
+        $appointment = db_connect()->table('appointments')
+            ->where('id', (int) $id)
+            ->where('patient_account_id', (int) $account['id'])
+            ->get()->getRowArray();
+        if (!$appointment) {
+            return $this->response->setStatusCode(404)->setBody('Not found');
+        }
+
+        return ResetaUpload::respond($appointment, max(0, (int) $n - 1));
     }
 
     public function verify()

@@ -1712,6 +1712,7 @@
              PAGE CONTENT
              ================================================= -->
 
+        <?= view('partials/skeleton', ['variant' => 'staff']) ?>
         <div class="admin-content">
             <?= $this->renderSection('adminContent') ?>
         </div>

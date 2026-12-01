@@ -107,9 +107,11 @@ class PatientAccountModel extends Model
     /** Every appointment booked from this account, newest first. */
     public function appointmentsFor(int $accountId): array
     {
+        AppointmentModel::expireOverdue();
+
         $db   = db_connect();
         $rows = $db->table('appointments')
-            ->select('id, reference_number, appointment_date, appointment_time, service_type, lab_services, xray_services, visit_reason, status, created_at')
+            ->select('id, reference_number, appointment_date, appointment_time, service_type, lab_services, xray_services, visit_reason, reseta_images, status, created_at')
             ->where('patient_account_id', $accountId)
             ->orderBy('appointment_date', 'DESC')
             ->orderBy('appointment_time', 'DESC')
@@ -409,7 +411,7 @@ class PatientAccountModel extends Model
      *  approved   confirmed by staff, patient has not come in yet
      *  visited    receptionist pressed Start (cash paid), results in progress
      *  completed  every lab / x-ray request is completed or released
-     *  closed     cancelled or no-show
+     *  closed     cancelled, no-show or expired (12 h past the booked time)
      * pending / approved / visited block a new booking.
      */
     private static function stage(string $status, int $requests, int $started, int $finished): string
@@ -432,6 +434,8 @@ class PatientAccountModel extends Model
     /** Upcoming appointments of an account (for the booking page header). */
     public function upcomingFor(int $accountId): array
     {
+        AppointmentModel::expireOverdue();
+
         return db_connect()->table('appointments')
             ->select('reference_number, appointment_date, appointment_time, status')
             ->where('patient_account_id', $accountId)

@@ -431,11 +431,21 @@ class MedTech extends BaseController
                 static fn ($r) => in_array($status, DiagnosticRequestModel::statusTags($r['status']), true)
             ));
         }
+        $data['requests']      = \App\Libraries\ResetaUpload::attachCounts($data['requests']);
         $data['currentStatus'] = $status;
         $data['counts']        = $labRequestModel->getDepartmentCounts($type);
         $data['transfer']      = $this->transferPanelData();
 
         return view('MedTech/requests', $data);
+    }
+
+    /** GET medtech/request/prescription/{id}/{n}: the patient's prescription photo for a lab request. */
+    public function prescription($id, $n = 1)
+    {
+        $redirect = $this->checkAuth();
+        if ($redirect) return $redirect;
+
+        return \App\Libraries\ResetaUpload::respondForRequest((int) $id, DiagnosticRequestModel::TYPE_LAB, (int) $n);
     }
 
     // =============================================

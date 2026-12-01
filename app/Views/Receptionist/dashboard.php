@@ -409,7 +409,7 @@ $kpiBoard = [
 
         $statusText = [
             'pending' => 'Pending', 'approved' => 'Approved',
-            'cancelled' => 'Cancelled', 'late' => 'Late', 'no_show' => 'No show',
+            'cancelled' => 'Cancelled', 'late' => 'Late', 'no_show' => 'No show', 'expired' => 'Expired',
         ];
         $filters = [
             'all'       => ['All', count($schedule)],

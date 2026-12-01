@@ -367,10 +367,20 @@ class Radiologist extends BaseController
             ->findAll();
 
         $data['examinations'] = DiagnosticRequestModel::withDepartmentStatus($data['examinations'], true);
+        $data['examinations'] = \App\Libraries\ResetaUpload::attachCounts($data['examinations']);
         $data['counts']       = $this->departmentCounts();
         $data['transfer']     = $this->transferPanelData();
 
         return view('Radiologist/examinations', $data);
+    }
+
+    /** GET radiologist/examination/prescription/{id}/{n}: the patient's prescription photo for an X-ray request. */
+    public function prescription($id, $n = 1)
+    {
+        $redirect = $this->checkAuth();
+        if ($redirect) return $redirect;
+
+        return \App\Libraries\ResetaUpload::respondForRequest((int) $id, DiagnosticRequestModel::TYPE_XRAY, (int) $n);
     }
 
     public function viewExamination($id)

@@ -22,6 +22,7 @@ class AppointmentModel extends Model
         'xray_services',
         'other_requests',
         'visit_reason',
+        'reseta_images',
         'status',
         'is_override',
         'patient_account_id',
@@ -38,7 +39,11 @@ class AppointmentModel extends Model
     const STATUS_APPROVED = 'approved';
     const STATUS_CANCELLED = 'cancelled';
     const STATUS_LATE = 'late';
-    
+    const STATUS_EXPIRED = 'expired';
+
+    /** Hours past the booked time after which an unattended appointment expires. */
+    const EXPIRE_AFTER_HOURS = 12;
+
     public function getAppointmentsByStatus($status = null)
     {
         if ($status) {
@@ -59,8 +64,45 @@ class AppointmentModel extends Model
         return $this->update($id, ['status' => $status]);
     }
     
+    /**
+     * Pending or late appointments more than EXPIRE_AFTER_HOURS past their
+     * booked time become 'expired' (the patient never came in). Approved
+     * ones are untouched: approval means the patient arrived.
+     * Returns how many were expired.
+     */
+    public static function expireOverdue(): int
+    {
+        $cutoff = time() - self::EXPIRE_AFTER_HOURS * 3600;
+        $db     = db_connect();
+
+        $rows = $db->table('appointments')
+            ->select('id, appointment_date, appointment_time')
+            ->whereIn('status', [self::STATUS_PENDING, self::STATUS_LATE])
+            ->where('appointment_date <=', date('Y-m-d', $cutoff))
+            ->get()->getResultArray();
+
+        $ids = [];
+        foreach ($rows as $r) {
+            $when = strtotime($r['appointment_date'] . ' ' . $r['appointment_time']);
+            if ($when !== false && $when <= $cutoff) {
+                $ids[] = (int) $r['id'];
+            }
+        }
+
+        if ($ids !== []) {
+            $db->table('appointments')
+                ->whereIn('id', $ids)
+                ->whereIn('status', [self::STATUS_PENDING, self::STATUS_LATE])
+                ->update(['status' => self::STATUS_EXPIRED, 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+
+        return count($ids);
+    }
+
     public function checkLateAppointments()
     {
+        self::expireOverdue();
+
         $appointments = $this->where('status', self::STATUS_PENDING)
                             ->where('appointment_date', date('Y-m-d'))
                             ->findAll();

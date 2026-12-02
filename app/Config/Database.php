@@ -26,6 +26,7 @@ class Database extends Config
      */
     public array $default = [
         'DSN'          => '',
+        // Real values come from .env (database.default.*). Keep credentials out of code.
         'hostname'     => 'localhost',
         'username'     => '',
         'password'     => '',

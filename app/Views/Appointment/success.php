@@ -1,512 +1,215 @@
-<?= $this->extend('layouts/AppointmentLayout') ?>
+<?= $this->extend('Layouts/AppointmentLayout') ?>
 
 <?= $this->section('AppointmentContent') ?>
 
-<style>
-/* ===== MEDICAL THEME STYLES ===== */
-:root {
-    --primary-blue: #0a2b4e;
-    --primary-light: #1a4a7a;
-    --accent-teal: #04ccab;
-    --accent-blue: #0148ca;
-    --bg-light: #f0f7ff;
-    --card-shadow: 0 10px 40px rgba(10, 43, 78, 0.08);
-    --radius-lg: 24px;
-    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
+<link href="<?= base_url('assets/css/patient-booking.css') ?>?v=<?= @filemtime(FCPATH . 'assets/css/patient-booking.css') ?: '1' ?>" rel="stylesheet">
 
-.success-page {
-    background: linear-gradient(135deg, #f0f7ff 0%, #ffffff 50%, #f5faff 100%);
-    min-height: 100vh;
-    padding: 3rem 0 4rem;
-}
+<?php
+    $emailSent = ! empty($emailSent ?? false);
+    $appt      = (isset($appointment) && is_array($appointment)) ? $appointment : null;
+    $ref       = (string) ($reference ?? '');
 
-/* ===== CONFETTI ANIMATION ===== */
-.confetti-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 9999;
-    overflow: hidden;
-}
-
-.confetti {
-    position: absolute;
-    width: 10px;
-    height: 10px;
-    opacity: 0;
-    animation: confettiFall 3s ease-in forwards;
-}
-
-@keyframes confettiFall {
-    0% {
-        opacity: 1;
-        transform: translateY(-20px) rotate(0deg);
+    $services = [];
+    if ($appt) {
+        foreach (['lab_services', 'xray_services'] as $k) {
+            if (! empty($appt[$k]) && is_array($appt[$k])) {
+                $services = array_merge($services, $appt[$k]);
+            }
+        }
     }
-    100% {
-        opacity: 0;
-        transform: translateY(100vh) rotate(720deg);
+
+    $ts       = $appt ? strtotime($appt['appointment_date'] . ' ' . $appt['appointment_time']) : false;
+    $dateText = $ts ? date('l, F j, Y', $ts) : null;
+    $timeText = $ts ? date('g:i A', $ts) : null;
+
+    $ics = null;
+    if ($ts) {
+        // Floating local time (no Z): calendar apps show it in the clinic's local time.
+        $ics = [
+            'start' => date('Ymd\THis', $ts),
+            'end'   => date('Ymd\THis', $ts + 3600),
+            'title' => 'PolyMedic appointment (' . $ref . ')',
+            'where' => 'PolyMedic Diagnostic & Laboratory Center, Governor Gutierrez Ave, Cotabato City 9600',
+            'notes' => 'Reference ' . $ref . '. Tests: ' . implode(', ', $services),
+        ];
     }
-}
 
-/* ===== SUCCESS CARD ===== */
-.success-card {
-    background: #ffffff;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow);
-    border: 1px solid rgba(1, 72, 202, 0.06);
-    overflow: hidden;
-    max-width: 700px;
-    margin: 0 auto;
-    transition: var(--transition);
-}
+    $icon = [
+        'check' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg>',
+        'copy'  => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+        'cal'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
+        'print' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>',
+        'home'  => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7M5 9.5V20h14V9.5"/></svg>',
+        'alert' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>',
+    ];
+?>
 
-.success-card:hover {
-    box-shadow: 0 20px 60px rgba(10, 43, 78, 0.12);
-}
+<div class="bk">
+    <header class="bk-top">
+        <div class="bk-wrap bk-top-inner">
+            <a class="bk-brand" href="<?= base_url() ?>">
+                <img src="<?= base_url('assets/images/logo4.png') ?>" alt="">
+                <span>
+                    <b>PolyMedic</b>
+                    <small>Diagnostic &amp; Laboratory Center</small>
+                </span>
+            </a>
+        </div>
+    </header>
 
-.card-header-success {
-    background: linear-gradient(135deg, var(--primary-blue) 0%, var(--primary-light) 100%);
-    padding: 2rem 2.5rem;
-    border-bottom: none;
-    text-align: center;
-}
+    <main class="bk-wrap bk-main">
+        <div class="bk-card bk-done">
 
-.card-header-success .success-icon-wrapper {
-    width: 80px;
-    height: 80px;
-    background: linear-gradient(135deg, var(--accent-teal), #03b898);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: -4rem auto 1rem;
-    box-shadow: 0 8px 30px rgba(4, 204, 171, 0.35);
-}
-
-.card-header-success .success-icon-wrapper i {
-    font-size: 2.5rem;
-    color: white;
-}
-
-.card-header-success h2 {
-    color: white;
-    font-weight: 700;
-    font-size: 1.8rem;
-    margin: 0.5rem 0 0.25rem;
-}
-
-.card-header-success p {
-    color: rgba(255,255,255,0.8);
-    margin: 0;
-    font-size: 1rem;
-}
-
-.card-body-success {
-    padding: 2.5rem;
-}
-
-/* ===== REFERENCE NUMBER ===== */
-.ref-number {
-    background: linear-gradient(135deg, #f0f7ff, #fafcff);
-    border-radius: 16px;
-    padding: 1.25rem;
-    text-align: center;
-    border: 2px dashed #dbeafe;
-    margin-bottom: 1.5rem;
-}
-
-.ref-number .label {
-    color: #64748b;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.ref-number .number {
-    font-size: 1.8rem;
-    font-weight: 800;
-    color: var(--accent-blue);
-    letter-spacing: 1px;
-    font-family: 'Courier New', monospace;
-}
-
-.ref-number .copy-btn {
-    background: transparent;
-    border: none;
-    color: var(--accent-blue);
-    cursor: pointer;
-    font-size: 0.9rem;
-    padding: 0.25rem 0.75rem;
-    border-radius: 8px;
-    transition: var(--transition);
-}
-
-.ref-number .copy-btn:hover {
-    background: #dbeafe;
-}
-
-/* ===== DETAILS GRID ===== */
-.details-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-}
-
-.detail-item {
-    background: #f8faff;
-    border-radius: 12px;
-    padding: 0.75rem 1rem;
-    border: 1px solid #eef2f7;
-}
-
-.detail-item .label {
-    font-size: 0.7rem;
-    color: #64748b;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: block;
-}
-
-.detail-item .value {
-    font-weight: 700;
-    color: var(--primary-blue);
-    font-size: 0.95rem;
-    margin-top: 0.15rem;
-}
-
-/* ===== PAYMENT STATUS BADGE ===== */
-.payment-badge {
-    display: inline-block;
-    background: linear-gradient(135deg, var(--accent-teal), #03b898);
-    color: white;
-    padding: 0.3rem 1.2rem;
-    border-radius: 30px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-}
-
-/* ===== SERVICES LIST ===== */
-.services-list {
-    background: #f8faff;
-    border-radius: 12px;
-    padding: 1rem 1.25rem;
-    border: 1px solid #eef2f7;
-    margin-bottom: 1.5rem;
-}
-
-.services-list .label {
-    font-size: 0.7rem;
-    color: #64748b;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: block;
-    margin-bottom: 0.5rem;
-}
-
-.services-list .tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.services-list .tag {
-    background: #ffffff;
-    border: 1px solid #dbeafe;
-    padding: 0.25rem 0.75rem;
-    border-radius: 30px;
-    font-size: 0.8rem;
-    color: var(--primary-blue);
-    font-weight: 500;
-}
-
-/* ===== BUTTONS ===== */
-.btn-primary-custom {
-    background: linear-gradient(135deg, var(--accent-blue), #0037a0);
-    border: none;
-    color: white;
-    padding: 0.75rem 2rem;
-    border-radius: 12px;
-    font-weight: 600;
-    font-size: 1rem;
-    transition: var(--transition);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.btn-primary-custom:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(1, 72, 202, 0.3);
-    color: white;
-}
-
-.btn-outline-custom {
-    background: transparent;
-    border: 2px solid #e2e8f0;
-    color: #64748b;
-    padding: 0.75rem 2rem;
-    border-radius: 12px;
-    font-weight: 600;
-    font-size: 1rem;
-    transition: var(--transition);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.btn-outline-custom:hover {
-    border-color: var(--primary-blue);
-    color: var(--primary-blue);
-    background: #f8faff;
-}
-
-.btn-group-success {
-    display: flex;
-    gap: 1rem;
-    justify-content: center;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-}
-
-/* ===== PRINT STYLES ===== */
-@media print {
-    .navbar,
-    .btn-group-success,
-    .footer {
-        display: none !important;
-    }
-    .success-card {
-        box-shadow: none !important;
-        border: 1px solid #ddd !important;
-    }
-}
-
-/* ===== RESPONSIVE ===== */
-@media (max-width: 768px) {
-    .card-header-success {
-        padding: 1.5rem;
-    }
-    
-    .card-body-success {
-        padding: 1.5rem;
-    }
-    
-    .details-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    .ref-number .number {
-        font-size: 1.3rem;
-    }
-    
-    .btn-group-success {
-        flex-direction: column;
-        align-items: center;
-    }
-    
-    .btn-group-success .btn {
-        width: 100%;
-        justify-content: center;
-    }
-}
-
-@media (max-width: 480px) {
-    .card-header-success .success-icon-wrapper {
-        width: 60px;
-        height: 60px;
-    }
-    
-    .card-header-success .success-icon-wrapper i {
-        font-size: 1.8rem;
-    }
-    
-    .card-header-success h2 {
-        font-size: 1.3rem;
-    }
-}
-</style>
-
-<!-- ===== CONFETTI ANIMATION ===== -->
-<div class="confetti-container" id="confettiContainer"></div>
-
-<!-- ===== SUCCESS PAGE ===== -->
-<section class="success-page">
-    <div class="container">
-        
-        <!-- ===== SUCCESS CARD ===== -->
-        <div class="success-card">
-            <div class="card-header-success">
-                <div class="success-icon-wrapper">
-                    <i class="bi bi-check-lg"></i>
-                </div>
-                <h2>Appointment Confirmed!</h2>
-                <p>Your appointment has been successfully booked</p>
+            <div class="bk-done-hero">
+                <div class="bk-done-mark"><?= $icon['check'] ?></div>
+                <h1>Booking received</h1>
+                <p>
+                    <?php if ($appt): ?>
+                        Thanks, <?= esc(strtok((string) $appt['full_name'], ' ')) ?>. Our staff will review your request and confirm it before your visit.
+                    <?php else: ?>
+                        Our staff will review your request and confirm it before your visit.
+                    <?php endif; ?>
+                </p>
+                <span class="bk-status"><i></i>Waiting for clinic confirmation</span>
             </div>
-            
-            <div class="card-body-success">
-                
-                <!-- Reference Number -->
-                <div class="ref-number">
-                    <span class="label">Reference Number</span>
-                    <div>
-                        <span class="number" id="refNumber"><?= $reference ?? 'CP-2026-000-000' ?></span>
-                        <button class="copy-btn" onclick="copyReference()" title="Copy Reference Number">
-                            <i class="bi bi-copy"></i> Copy
-                        </button>
-                    </div>
-                </div>
-                
-                <!-- Appointment Details -->
-                <?php if (isset($appointment)): ?>
-                <div class="details-grid">
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-calendar3 me-1"></i> Date</span>
-                        <span class="value"><?= $appointment['appointment_date'] ?? 'N/A' ?></span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-clock me-1"></i> Time</span>
-                        <span class="value"><?= $appointment['appointment_time'] ?? 'N/A' ?></span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-person me-1"></i> Patient</span>
-                        <span class="value"><?= $appointment['full_name'] ?? 'N/A' ?></span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-gender-ambiguous me-1"></i> Age / Gender</span>
-                        <span class="value"><?= ($appointment['age'] ?? 'N/A') . ' yrs, ' . ($appointment['gender'] ?? 'N/A') ?></span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-envelope me-1"></i> Email</span>
-                        <span class="value" style="font-size: 0.85rem;"><?= $appointment['email'] ?? 'N/A' ?></span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="label"><i class="bi bi-phone me-1"></i> Phone</span>
-                        <span class="value"><?= $appointment['phone'] ?? 'N/A' ?></span>
-                    </div>
-                    <div class="detail-item" style="grid-column: 1 / -1; text-align: center; background: linear-gradient(135deg, #f0fdf4, #f0f7ff);">
-                        <span class="label"><i class="bi bi-credit-card me-1"></i> Payment Status</span>
-                        <span class="value">
-                            <span class="payment-badge">✅ Booking Confirmed</span>
-                        </span>
-                    </div>
-                </div>
-                
-                <!-- Services -->
-                <?php 
-                $services = [];
-                if (isset($appointment['lab_services']) && is_array($appointment['lab_services'])) {
-                    $services = array_merge($services, $appointment['lab_services']);
-                }
-                if (isset($appointment['xray_services']) && is_array($appointment['xray_services'])) {
-                    $services = array_merge($services, $appointment['xray_services']);
-                }
-                ?>
-                
-                <?php if (!empty($services)): ?>
-                <div class="services-list">
-                    <span class="label"><i class="bi bi-clipboard2-pulse me-1"></i> Selected Services</span>
-                    <div class="tags">
-                        <?php foreach ($services as $service): ?>
-                            <span class="tag"><?= esc($service) ?></span>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-                <?php endif; ?>
-                
-                <!-- Other Requests -->
-                <?php if (isset($appointment['other_requests']) && !empty($appointment['other_requests'])): ?>
-                <div class="services-list" style="background: #fff8f0; border-color: #fde8d0;">
-                    <span class="label"><i class="bi bi-clipboard me-1"></i> Other Requests</span>
-                    <p class="mb-0 text-muted" style="font-size: 0.95rem;"><?= esc($appointment['other_requests']) ?></p>
-                </div>
-                <?php endif; ?>
-                
+
+            <div class="bk-ticket">
+                <span class="bk-sum-label">Reference number</span>
+                <span class="bk-ref" id="refNumber"><?= esc($ref !== '' ? $ref : '—') ?></span>
+                <button type="button" class="bk-btn bk-btn-outline" id="copyRef">
+                    <?= $icon['copy'] ?><span id="copyLabel">Copy number</span>
+                </button>
+                <p>Take a screenshot or write this down. Show it at the front desk when you arrive.</p>
+            </div>
+
+            <div class="bk-done-body">
+                <?php if ($appt): ?>
+                    <dl class="bk-facts">
+                        <div>
+                            <dt>Date</dt>
+                            <dd><?= esc($dateText ?? $appt['appointment_date']) ?></dd>
+                        </div>
+                        <div>
+                            <dt>Time</dt>
+                            <dd><?= esc($timeText ?? $appt['appointment_time']) ?><small>Please arrive 10 minutes early</small></dd>
+                        </div>
+                        <div>
+                            <dt>Patient</dt>
+                            <dd><?= esc($appt['full_name']) ?><small><?= esc($appt['age']) ?> years old · <?= esc($appt['gender']) ?></small></dd>
+                        </div>
+                        <div>
+                            <dt>Contact</dt>
+                            <dd><?= esc($appt['email']) ?><small><?= esc($appt['phone']) ?></small></dd>
+                        </div>
+                        <?php if ($services): ?>
+                            <div class="wide">
+                                <dt>Tests</dt>
+                                <dd class="bk-tags">
+                                    <?php foreach ($services as $s): ?><span><?= esc($s) ?></span><?php endforeach; ?>
+                                </dd>
+                            </div>
+                        <?php elseif (in_array($appt['service_type'] ?? '', ['laboratory', 'xray', 'both', 'consultation'], true)): ?>
+                            <div class="wide">
+                                <dt>Tests</dt>
+                                <dd style="font-weight: 400;"><?= esc(['laboratory' => 'Laboratory', 'xray' => 'X-ray', 'both' => 'Laboratory and X-ray'][$appt['service_type']] ?? 'Not sure yet') ?>. The department chooses your tests at the clinic, and you pay for them there before they start.</dd>
+                            </div>
+                            <?php if (! empty($appt['visit_reason'])): ?>
+                                <div class="wide">
+                                    <dt>Reason for visit</dt>
+                                    <dd style="font-weight: 400;"><?= esc($appt['visit_reason']) ?></dd>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                        <?php if (! empty($appt['other_requests'])): ?>
+                            <div class="wide">
+                                <dt>Your notes</dt>
+                                <dd style="font-weight: 400;"><?= esc($appt['other_requests']) ?></dd>
+                            </div>
+                        <?php endif; ?>
+                    </dl>
                 <?php else: ?>
-                <div class="alert alert-warning rounded-3">
-                    <i class="bi bi-exclamation-triangle me-2"></i>
-                    No appointment data found. Please contact us for assistance.
-                </div>
+                    <div class="bk-alert" role="status" style="background: var(--bk-amber-soft); color: var(--bk-amber);">
+                        <?= $icon['alert'] ?>
+                        <div>
+                            <strong style="color: var(--bk-amber);">Booking details are only shown on the device that made the booking.</strong>
+                            Keep the reference number above and show it at the front desk.
+                        </div>
+                    </div>
                 <?php endif; ?>
-                
-                <!-- Action Buttons -->
-                <div class="btn-group-success">
-                    <a href="/polymedic/public/" class="btn btn-outline-custom btn-lg px-4">
-                        <i class="bi bi-house me-2"></i>Back Home
-                    </a>
-                    <a href="/polymedic/public/index.php/appointment/book" class="btn btn-primary-custom btn-lg px-5">
-                        <i class="bi bi-plus-circle me-2"></i>New Appointment
-                    </a>
-                    <button onclick="window.print()" class="btn btn-outline-secondary btn-lg px-4" style="border-color: #dbeafe; color: var(--primary-blue);">
-                        <i class="bi bi-printer me-2"></i>Print
-                    </button>
-                </div>
-                
-                <!-- Help Text -->
-                <div class="text-center mt-4">
-                    <p class="text-muted small">
-                        <i class="bi bi-envelope me-1"></i> A confirmation email has been sent to your email address.
-                        <br>
-                        For urgent concerns, please call <strong>(064) 123-4567</strong>
-                    </p>
+
+                <h2 style="margin-top: 1.75rem; font-size: 1.0625rem; font-weight: 700;">What happens next</h2>
+                <ol class="bk-next-steps">
+                    <li>
+                        <strong>We review your request</strong>
+                        <span>The clinic checks your tests and time slot<?= $emailSent ? ' and emails you once it is confirmed' : '' ?>.</span>
+                    </li>
+                    <li>
+                        <strong>Come in on your date</strong>
+                        <span>Bring a valid ID, your reference number and your doctor's request if you have one.</span>
+                    </li>
+                    <li>
+                        <strong>Pay at the counter</strong>
+                        <span>Pay for your tests at the clinic. Nothing is charged online.</span>
+                    </li>
+                </ol>
+
+                <div class="bk-done-actions">
+                    <a href="<?= base_url() ?>" class="bk-btn bk-btn-quiet"><?= $icon['home'] ?>Home</a>
+                    <button type="button" class="bk-btn bk-btn-outline" onclick="window.print()"><?= $icon['print'] ?>Print</button>
+                    <?php if ($ics): ?>
+                        <button type="button" class="bk-btn bk-btn-primary" id="addToCal"><?= $icon['cal'] ?>Add to calendar</button>
+                    <?php else: ?>
+                        <a href="<?= base_url('appointment/my') ?>" class="bk-btn bk-btn-primary"><?= $icon['cal'] ?>View my appointments</a>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
-        
-    </div>
-</section>
-
-<footer class="py-2 bg-dark text-white footer">
-    <div class="container px-5">
-        <p class="text-center mb-0">&copy; 2026 PolyMedic. All rights reserved.</p>
-    </div>
-</footer>
+    </main>
+</div>
 
 <script>
-// ===== CONFETTI ANIMATION =====
-document.addEventListener('DOMContentLoaded', function() {
-    const colors = ['#04ccab', '#0148ca', '#ff6b6b', '#ffd93d', '#6c5ce7', '#00b894', '#fdcb6e', '#e17055'];
-    const container = document.getElementById('confettiContainer');
-    
-    for (let i = 0; i < 50; i++) {
-        const confetti = document.createElement('div');
-        confetti.className = 'confetti';
-        confetti.style.left = Math.random() * 100 + '%';
-        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
-        confetti.style.width = (Math.random() * 8 + 4) + 'px';
-        confetti.style.height = (Math.random() * 8 + 4) + 'px';
-        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
-        confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
-        confetti.style.animationDelay = (Math.random() * 2) + 's';
-        container.appendChild(confetti);
-    }
-    
-    // Remove confetti after animation
-    setTimeout(function() {
-        container.style.display = 'none';
-    }, 5000);
-});
+(function () {
+    'use strict';
 
-// ===== COPY REFERENCE NUMBER =====
-function copyReference() {
-    const refNumber = document.getElementById('refNumber').textContent;
-    navigator.clipboard.writeText(refNumber).then(function() {
-        const btn = document.querySelector('.copy-btn');
-        const originalText = btn.innerHTML;
-        btn.innerHTML = '<i class="bi bi-check"></i> Copied!';
-        setTimeout(function() {
-            btn.innerHTML = originalText;
-        }, 2000);
+    var copyBtn = document.getElementById('copyRef');
+    var label   = document.getElementById('copyLabel');
+    var ref     = document.getElementById('refNumber').textContent.trim();
+
+    copyBtn.addEventListener('click', function () {
+        function done() {
+            label.textContent = 'Copied';
+            setTimeout(function () { label.textContent = 'Copy number'; }, 2000);
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(ref).then(done).catch(function () {
+                window.prompt('Copy the reference number below.', ref);
+            });
+        } else {
+            window.prompt('Copy the reference number below.', ref);
+        }
     });
-}
+
+    <?php if ($ics): ?>
+    var ev = <?= json_encode($ics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var esc = function (s) { return String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n'); };
+    document.getElementById('addToCal').addEventListener('click', function () {
+        var body = [
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PolyMedic//Booking//EN', 'BEGIN:VEVENT',
+            'UID:' + ref + '@polymedic',
+            'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''),
+            'DTSTART:' + ev.start, 'DTEND:' + ev.end,
+            'SUMMARY:' + esc(ev.title), 'LOCATION:' + esc(ev.where), 'DESCRIPTION:' + esc(ev.notes),
+            'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:PolyMedic appointment', 'END:VALARM',
+            'END:VEVENT', 'END:VCALENDAR'
+        ].join('\r\n');
+        var url = URL.createObjectURL(new Blob([body], { type: 'text/calendar;charset=utf-8' }));
+        var a = document.createElement('a');
+        a.href = url; a.download = 'polymedic-' + ref + '.ics';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+    <?php endif; ?>
+})();
 </script>
 
 <?= $this->endSection() ?>

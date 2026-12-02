@@ -1,0 +1,11 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # The bare site root goes through the front controller like every other
+    # URL. Sent to the public/ folder instead, it is served as a directory and
+    # CodeIgniter looks for a route named "polymedic/" (404 on the Home links).
+    # The path is spelled out in lower case: the folder on disk is "Polymedic",
+    # and CodeIgniter compares that against the URL case-sensitively.
+    RewriteRule ^$ /polymedic/public/index.php/ [END]
+    RewriteCond %{REQUEST_URI} !^/polymedic/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

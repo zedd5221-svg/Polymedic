@@ -756,9 +756,6 @@ class MedTech extends BaseController
             if (!$hasData) {
                 $errors[] = 'Please enter at least one test result';
             }
-            if (empty($findings)) {
-                $errors[] = 'Findings / Interpretation is required';
-            }
 
             if (!empty($errors)) {
                 return redirect()->back()
@@ -772,10 +769,12 @@ class MedTech extends BaseController
         $labResultModel->saveResults($id, $resultData, $replaceAll);
 
         $status = DiagnosticRequestModel::STATUS_DRAFT;
-        $update = [
-            'findings' => $findings,
-            'remarks'  => $remarks,
-        ];
+        // The result form no longer has Findings / Remarks fields; only
+        // write them when a form actually sends them, so old notes survive.
+        $update = array_filter(
+            ['findings' => $findings, 'remarks' => $remarks],
+            static fn ($v) => $v !== null
+        );
 
         if ($action === 'complete') {
             $status = DiagnosticRequestModel::STATUS_COMPLETED;

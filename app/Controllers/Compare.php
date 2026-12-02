@@ -109,6 +109,7 @@ class Compare extends BaseController
 
     /**
      * Where the comparison of a patient's latest visit stands:
+     *   pending  lab only: the latest request is still pending in the lab
      *   ready    has earlier records, nothing written or released yet
      *   saved    X-ray: the radiologist saved a Comparison, not released
      *   released the result went out
@@ -125,6 +126,11 @@ class Compare extends BaseController
         if ($status === DiagnosticRequestModel::STATUS_RELEASED) {
             return ['key' => 'released', 'label' => 'Released',
                     'note' => $type === DiagnosticRequestModel::TYPE_XRAY ? ($saved ? 'With comparison' : 'No comparison written') : ''];
+        }
+        // Lab request still in the queue (patient not yet tested):
+        // nothing to compare against yet.
+        if ($type === DiagnosticRequestModel::TYPE_LAB && $status === DiagnosticRequestModel::STATUS_PENDING) {
+            return ['key' => 'pending', 'label' => 'Pending', 'note' => 'Lab request not started'];
         }
         if ($type === DiagnosticRequestModel::TYPE_XRAY && $saved) {
             return ['key' => 'saved', 'label' => 'Comparison saved', 'note' => 'Not released yet'];

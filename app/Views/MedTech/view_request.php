@@ -486,23 +486,6 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
                     <span class="lab-hint" id="labHint"></span>
                 </div>
 
-                <div class="lab-notes-edit">
-                    <div class="lab-field">
-                        <label for="vrFindings">Findings / Interpretation <span class="lab-req" title="Required">*</span></label>
-                        <textarea id="vrFindings" name="findings" rows="5"
-                                  data-required data-autogrow
-                                  autocorrect="off" autocapitalize="sentences" spellcheck="true"
-                                  placeholder="Enter laboratory findings..."><?= esc($request['findings'] ?? '') ?></textarea>
-                    </div>
-                    <div class="lab-field">
-                        <label for="vrRemarks">Remarks</label>
-                        <textarea id="vrRemarks" name="remarks" rows="5"
-                                  data-autogrow
-                                  autocorrect="off" autocapitalize="sentences" spellcheck="true"
-                                  placeholder="Enter any remarks..."><?= esc($request['remarks'] ?? '') ?></textarea>
-                    </div>
-                </div>
-
                 <div class="lab-actions">
                     <div class="lab-actions-status" id="labStatus">
                         <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -1250,8 +1233,7 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
 
 /* ---------- Notes ---------- */
 
-.lab-notes,
-.lab-notes-edit {
+.lab-notes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 1rem;
@@ -1417,7 +1399,7 @@ $releasedOn = $labDate($request['released_at'] ?? null, 'M j, Y · g:i A');
     .lab-name { font-size: 1.1rem; }
     .lab-avatar { width: 40px; height: 40px; font-size: 0.8rem; }
     .lab-input, .lab-select { max-width: 55%; }
-    .lab-notes, .lab-notes-edit { padding: 1rem; }
+    .lab-notes { padding: 1rem; }
 }
 
 @media print {

@@ -28,7 +28,11 @@ $fmt = static fn ($d) => $d ? date('M j, Y', strtotime($d)) : '—';
     <section class="cmp-card">
         <?php
         $isXray  = $type === 'xray';
-        $filters = ['all' => 'All', 'ready' => 'Ready to compare'];
+        $filters = ['all' => 'All'];
+        if (!$isXray) {
+            $filters['pending'] = 'Pending';
+        }
+        $filters['ready'] = 'Ready to compare';
         if ($isXray) {
             $filters['saved'] = 'Comparison saved';
         }
